@@ -1,176 +1,282 @@
-import React, { useState } from 'react';
-import { PhoneCall, ChevronDown, ShieldAlert, HeartHandshake } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import {
+  PhoneCall,
+  ShieldWarning,
+  Heartbeat,
+  X,
+  Copy,
+  Check,
+  Wind,
+  ArrowUpRight,
+} from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'motion/react';
 
-const EMERGENCY_HOTLINES = [
+export const EMERGENCY_HOTLINES = [
   {
     id: 'sejiwa',
     name: 'Layanan SEJIWA',
-    institution: 'Kemenkes RI',
-    desc: 'Layanan resmi konseling krisis psikologis dan pertolongan pertama kesehatan mental.',
-    badge: '24 Jam Bebas Pulsa',
+    institution: 'Kemenkes RI · Bebas Pulsa 24 Jam',
+    desc: 'Konseling krisis psikologis resmi dan pertolongan pertama kesehatan mental.',
     tel: '119,8',
+    copyValue: '119',
     displayNumber: '119 (Tekan 8)',
-    tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-    btnHover: 'hover:bg-emerald-600 hover:text-white hover:border-emerald-600',
+    primary: true,
   },
   {
     id: 'lisa',
     name: 'LISA Helpline',
-    institution: 'Love Inside Suicide Awareness',
-    desc: 'Pendampingan krisis mental dan pencegahan bunuh diri bilingual (ID & EN).',
-    badge: '24/7 Krisis',
+    institution: 'Pencegahan Bunuh Diri · ID & EN',
+    desc: 'Pendampingan krisis emosional 24/7 bilingual.',
     tel: '08113815472',
+    copyValue: '08113815472',
     displayNumber: '0811-3815-472',
-    tagColor: 'bg-amber-50 text-amber-800 border-amber-200/80',
-    btnHover: 'hover:bg-amber-600 hover:text-white hover:border-amber-600',
   },
   {
     id: 'pulih',
     name: 'Yayasan Pulih',
     institution: 'Pemulihan Trauma',
-    desc: 'Konseling krisis trauma healing, kekerasan berbasis gender, dan pendampingan emosional.',
-    badge: 'Trauma & Pulih',
+    desc: 'Trauma healing dan kekerasan berbasis gender.',
     tel: '08118436633',
+    copyValue: '08118436633',
     displayNumber: '0811-8436-633',
-    tagColor: 'bg-sky-50 text-sky-800 border-sky-200/80',
-    btnHover: 'hover:bg-sky-600 hover:text-white hover:border-sky-600',
   },
   {
     id: '112',
-    name: 'Kedaruratan Terpadu',
-    institution: 'Layanan Nasional 112',
-    desc: 'Panggilan darurat terpadu nasional untuk ambulans medis, tim SAR, dan kepolisian.',
-    badge: 'Ambulans / Polisi',
+    name: 'Kedaruratan Nasional',
+    institution: 'Ambulans, SAR & Kepolisian',
+    desc: 'Pertolongan medis darurat terpadu.',
     tel: '112',
+    copyValue: '112',
     displayNumber: '112',
-    tagColor: 'bg-rose-50 text-rose-800 border-rose-200/80',
-    btnHover: 'hover:bg-rose-600 hover:text-white hover:border-rose-600',
   },
 ];
 
-export default function EmergencyBanner() {
-  const [isExpanded, setIsExpanded] = useState(false);
+function CopyButton({ value, label, tone = 'light' }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      const input = document.createElement('input');
+      input.value = value;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    }
+  };
+
+  const styles =
+    tone === 'rose'
+      ? 'bg-white text-humind-ink hover:bg-rose-50 hover:text-rose-700 border-rose-200/80'
+      : 'bg-white text-humind-neutral-600 hover:text-humind-ink hover:border-humind-neutral-300 border-humind-neutral-200';
 
   return (
-    <aside
-      aria-label="Pusat Bantuan Krisis dan Darurat"
-      className="bg-[#FFF5F5] border-b border-rose-200/70 text-slate-700 text-xs transition-colors select-none relative z-50"
+    <button
+      type="button"
+      onClick={handleCopy}
+      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full border text-xs font-semibold transition-colors duration-200 whitespace-nowrap active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt ${styles}`}
+      aria-label={`Salin nomor ${label}`}
+      title={`Salin nomor ${label}`}
     >
-      {/* Collapsed Top Bar: Strictly 1 Single Horizontal Row */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3">
-        {/* Left: Gentle organic pulse indicator & calming message */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-60"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
-          </span>
+      {copied ? (
+        <>
+          <Check weight="bold" className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+          <span className="text-emerald-700">Tersalin</span>
+        </>
+      ) : (
+        <>
+          <Copy weight="bold" className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Salin</span>
+        </>
+      )}
+    </button>
+  );
+}
 
-          <div className="flex items-center gap-2 truncate text-xs">
-            <span className="font-bold text-rose-700 shrink-0">Krisis Darurat?</span>
-            <span className="text-slate-800 text-[11px] shrink-0">
-              Humind adalah layanan konseling, bukan IGD medis. Segera hubungi nomor darurat berikut jika kamu membutuhkan pertolongan darurat.
-            </span>
-          </div>
-        </div>
+export function EmergencyModal({ isOpen, onClose }) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = '';
+    };
+  }, [isOpen, onClose]);
 
-        {/* Right: Cohesive pill action buttons (Aligned horizontally) */}
-        <div className="flex items-center gap-2 shrink-0">
-          <a
-            href="tel:119,8"
-            className="inline-flex items-center gap-1.5 font-bold text-rose-700 hover:text-white bg-white hover:bg-rose-600 px-3 py-1 rounded-full border border-rose-200/90 shadow-sm transition-all duration-150 active:scale-95 text-xs group"
-            title="Telepon Langsung Hotline SEJIWA Kemenkes 119 ext 8 (Bebas Pulsa)"
-          >
-            <PhoneCall className="w-3.5 h-3.5 text-rose-600 group-hover:text-white transition-colors shrink-0" />
-            <span className="hidden sm:inline">Hotline SEJIWA (119 ext 8)</span>
-            <span className="sm:hidden">119 (ext 8)</span>
-          </a>
+  if (typeof document === 'undefined') return null;
 
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="inline-flex items-center gap-1 font-semibold text-slate-700 hover:text-rose-700 bg-rose-100/60 hover:bg-rose-100 px-2.5 py-1 rounded-full border border-rose-200/70 transition-colors focus:outline-none focus:ring-2 focus:ring-rose-400 text-xs"
-            aria-expanded={isExpanded}
-            aria-controls="emergency-hotlines-panel"
-          >
-            <span className="hidden sm:inline">{isExpanded ? 'Tutup' : 'Semua Kontak (4)'}</span>
-            <span className="sm:hidden">{isExpanded ? 'Tutup' : 'Kontak (4)'}</span>
-            <ChevronDown
-              className={`w-3.5 h-3.5 text-rose-600 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''
-                }`}
-            />
-          </button>
-        </div>
-      </div>
+  const primaryHotline = EMERGENCY_HOTLINES[0];
+  const secondaryHotlines = EMERGENCY_HOTLINES.slice(1);
 
-      {/* Expanded: Full Directory & Safety Protocol Sheet */}
-      {isExpanded && (
-        <div
-          id="emergency-hotlines-panel"
-          className="border-t border-rose-200/70 bg-white/95 backdrop-blur-md px-4 py-4 sm:px-6 lg:px-8 shadow-sm transition-all duration-200"
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-humind-ink/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="emergency-modal-title"
+          onClick={onClose}
         >
-          <div className="max-w-7xl mx-auto space-y-3.5">
-            {/* Directory Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <HeartHandshake className="w-4 h-4 text-rose-600 shrink-0" />
-                <span className="font-bold text-slate-800 text-xs sm:text-sm">
-                  Direktori Rujukan Krisis & Kedaruratan Bebas Pulsa (Indonesia)
-                </span>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            className="bg-white rounded-[28px] max-w-xl w-full p-6 sm:p-7 shadow-hero ring-1 ring-humind-ink/10 space-y-5 relative max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button */}
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-5 right-5 w-9 h-9 rounded-full bg-humind-surface text-humind-neutral-600 hover:text-humind-ink hover:bg-humind-neutral-100 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              aria-label="Tutup direktori darurat"
+            >
+              <X weight="bold" className="w-4 h-4" />
+            </button>
+
+            {/* Header */}
+            <div className="flex items-start gap-3.5 pr-10">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <Heartbeat weight="duotone" className="w-6 h-6" aria-hidden="true" />
               </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Dapat dihubungi langsung 24/7 tanpa perlu mendaftar akun
-              </span>
+              <div>
+                <h2
+                  id="emergency-modal-title"
+                  className="font-sans text-lg sm:text-xl font-semibold tracking-[-0.01em] text-humind-ink leading-snug"
+                >
+                  Bantuan Krisis & Darurat 24 Jam
+                </h2>
+                <p className="text-xs sm:text-sm text-humind-neutral-500 mt-1">
+                  Bebas pulsa 24 jam untuk nomor nasional, tanpa perlu login.
+                </p>
+              </div>
             </div>
 
-            {/* 4 Responsive Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-slate-700">
-              {EMERGENCY_HOTLINES.map((hotline) => (
-                <div
-                  key={hotline.id}
-                  className="p-3.5 rounded-xl bg-slate-50/70 hover:bg-white border border-slate-200/80 hover:border-rose-300 hover:shadow-soft transition-all duration-200 flex flex-col justify-between group"
+            {/* Primary Priority Card: SEJIWA 119 */}
+            <div className="rounded-2xl bg-[#FFF6F6] border border-rose-200/75 p-5 space-y-4">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="font-sans text-base sm:text-lg font-semibold tracking-[-0.01em] text-humind-ink leading-tight">
+                    {primaryHotline.name}
+                  </h3>
+                  <span className="text-[11px] font-semibold text-rose-700">
+                    Prioritas Utama
+                  </span>
+                </div>
+                <p className="text-xs font-medium text-humind-neutral-500">
+                  {primaryHotline.institution}
+                </p>
+                <p className="text-xs sm:text-sm text-humind-neutral-700 leading-relaxed pt-1">
+                  {primaryHotline.desc}
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <a
+                  href={`tel:${primaryHotline.tel}`}
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition-colors duration-200 active:scale-[0.98] tabular-nums-clean focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-rose-600"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-1.5 mb-1">
-                      <div>
-                        <h4 className="font-bold text-slate-900 text-xs sm:text-sm leading-tight group-hover:text-rose-700 transition-colors">
+                  <PhoneCall weight="bold" className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Panggil {primaryHotline.displayNumber}</span>
+                </a>
+                <CopyButton
+                  value={primaryHotline.copyValue}
+                  label={primaryHotline.name}
+                  tone="rose"
+                />
+              </div>
+            </div>
+
+            {/* Secondary Hotlines: Calm Divided Row List */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-humind-neutral-400 px-1">
+                Kontak darurat lainnya
+              </h3>
+              <div className="rounded-2xl bg-humind-surface/80 border border-humind-neutral-200/70 divide-y divide-humind-neutral-200/70 px-4">
+                {secondaryHotlines.map((hotline) => (
+                  <div
+                    key={hotline.id}
+                    className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <h4 className="font-sans font-semibold text-sm text-humind-ink">
                           {hotline.name}
                         </h4>
-                        <p className="text-[10px] text-slate-500 font-medium mt-0.5">{hotline.institution}</p>
+                        <span className="text-[11px] text-humind-neutral-500">
+                          {hotline.institution}
+                        </span>
                       </div>
-                      <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${hotline.tagColor}`}
-                      >
-                        {hotline.badge}
-                      </span>
+                      <p className="text-xs text-humind-neutral-600 mt-0.5 tabular-nums-clean font-medium">
+                        {hotline.displayNumber}
+                      </p>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed mt-1.5">
-                      {hotline.desc}
-                    </p>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <CopyButton value={hotline.copyValue} label={hotline.name} />
+                      <a
+                        href={`tel:${hotline.tel}`}
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-humind-ink hover:bg-humind-ink hover:text-white border border-humind-neutral-200 hover:border-humind-ink text-xs font-semibold transition-colors duration-200 active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt"
+                      >
+                        <PhoneCall weight="bold" className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Panggil</span>
+                      </a>
+                    </div>
                   </div>
-
-                  <a
-                    href={`tel:${hotline.tel}`}
-                    className={`mt-3.5 inline-flex items-center justify-center gap-1.5 w-full py-1.5 px-3 rounded-lg bg-white text-slate-800 font-semibold text-xs border border-slate-200 shadow-sm transition-all duration-150 active:scale-[0.98] ${hotline.btnHover}`}
-                    title={`Panggil ${hotline.name} (${hotline.displayNumber})`}
-                  >
-                    <PhoneCall className="w-3.5 h-3.5 text-rose-600 group-hover:text-inherit shrink-0 transition-colors" />
-                    <span>Panggil {hotline.displayNumber}</span>
-                  </a>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
-            {/* Reassuring Psychological Safety Disclaimer Notice */}
-            <div className="rounded-xl bg-rose-50/60 border border-rose-100/90 p-3 flex items-start gap-2.5 text-[11px] text-slate-600 leading-relaxed">
-              <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <p>
-                <strong className="text-slate-800">Batasan Layanan & Keamanan:</strong> Humind menyediakan layanan telekonseling psikologis terjadwal dan{' '}
-                <strong className="text-rose-700">bukan penyedia layanan gawat darurat medis (IGD)</strong>. Jika Anda atau orang terdekat berada dalam ancaman bahaya fisik langsung atau kondisi darurat medis akut, segera hubungi <strong>112</strong> atau kunjungi Instalasi Gawat Darurat (IGD) rumah sakit terdekat.
-              </p>
+            {/* Calming Exit & Non-IGD Notice */}
+            <div className="pt-1 space-y-3">
+              <div className="flex items-start gap-2.5 text-xs text-humind-neutral-600 leading-relaxed px-1">
+                <ShieldWarning weight="duotone" className="w-4 h-4 text-humind-neutral-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <p>
+                  Humind adalah layanan konseling terjadwal dan bukan IGD medis. Bila ada ancaman keselamatan jiwa langsung, segera hubungi <strong className="text-humind-ink">112</strong> atau kunjungi IGD terdekat.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-humind-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+                <span className="text-xs text-humind-neutral-500">
+                  Merasa sesak atau cemas berat sekarang?
+                </span>
+                <Link
+                  to="/wellness/grounding"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-humind-cobalt hover:text-humind-ink transition-colors whitespace-nowrap group"
+                >
+                  <Wind weight="duotone" className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Latihan Napas 60s</span>
+                  <ArrowUpRight
+                    weight="bold"
+                    className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
-    </aside>
+    </AnimatePresence>,
+    document.body
   );
 }
