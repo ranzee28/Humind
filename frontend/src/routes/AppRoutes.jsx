@@ -12,12 +12,22 @@ const ClientAccountPage = lazy(() => import('../features/account/ClientAccountPa
 const AuthPage = lazy(() => import('../features/auth/AuthPage'));
 const AboutPage = lazy(() => import('../features/about/AboutPage'));
 
+// Admin Panel (Role: 'admin')
+const AdminLayout = lazy(() =>
+  import('../features/admin/layouts/AdminLayout')
+);
+
+const AdminDashboardPage = lazy(() =>
+  import('../features/admin/pages/AdminDashboardPage')
+);
+
 // Psychologist Portal (Role: 'psychologist')
 const PsychologistPortalContextWrapper = lazy(async () => {
   const [{ Outlet }, { PsychologistPortalProvider }] = await Promise.all([
     import('react-router-dom'),
     import('../features/psychologist-portal/context/PsychologistPortalContext'),
   ]);
+
   return {
     default: function PsychologistProviderShell() {
       return (
@@ -85,10 +95,18 @@ function RequireRole({ allowedRoles, children, notice }) {
     );
   }
 
-  if (allowedRoles && !allowedRoles.includes(role)) {
-    const fallbackRoute = role === 'psychologist' ? '/psychologist' : '/my-schedules';
-    return <Navigate to={fallbackRoute} replace />;
-  }
+if (allowedRoles && !allowedRoles.includes(role)) {
+  const fallbackRoute =
+    role === 'admin'
+      ? '/admin'
+      : role === 'psychologist'
+        ? '/psychologist'
+        : role === 'client'
+          ? '/my-schedules'
+          : '/';
+
+  return <Navigate to={fallbackRoute} replace />;
+}
 
   return children;
 }
@@ -99,6 +117,22 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/login" element={<AuthPage initialMode="login" />} />
         <Route path="/register" element={<AuthPage initialMode="register" />} />
+
+        {/* Admin Panel (Role: 'admin') */}
+<Route
+  path="/admin"
+  element={
+    <RequireRole
+      allowedRoles={['admin']}
+      notice="Masuk menggunakan akun administrator untuk membuka Admin Panel."
+    >
+      <AdminLayout />
+    </RequireRole>
+  }
+>
+  <Route index element={<AdminDashboardPage />} />
+  <Route path="*" element={<Navigate to="/admin" replace />} />
+</Route>
 
         {/* Portal Khusus Psikolog Mitra (SIPP Terverifikasi) */}
         <Route

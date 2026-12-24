@@ -52,6 +52,20 @@ export const SEEDED_PSYCHOLOGIST_ACCOUNTS = [
   },
 ];
 
+export const SEEDED_ADMIN_ACCOUNTS = [
+  {
+    id: 'usr-admin-01',
+    role: 'admin',
+    fullName: 'Administrator Humind',
+    email: 'admin@humind.id',
+    password: 'admin123',
+    isAnonymous: false,
+    alias: '',
+    createdAt: '2026-12-24T08:00:00.000Z',
+  },
+];
+
+
 const EMERGENCY_RELATIONS = [
   'Orang Tua / Wali',
   'Saudara Kandung',
@@ -181,8 +195,9 @@ export function AuthProvider({ children }) {
 
     const users = readJson(USERS_KEY, []);
     if (
-      users.some((u) => u.email === cleanEmail) ||
-      SEEDED_PSYCHOLOGIST_ACCOUNTS.some((u) => u.email === cleanEmail)
+  users.some((u) => u.email === cleanEmail) ||
+  SEEDED_PSYCHOLOGIST_ACCOUNTS.some((u) => u.email === cleanEmail) ||
+  SEEDED_ADMIN_ACCOUNTS.some((u) => u.email === cleanEmail)
     ) {
       return { ok: false, error: 'Email ini sudah terdaftar. Silakan masuk dengan akunmu.' };
     }
@@ -213,32 +228,47 @@ export function AuthProvider({ children }) {
     return { ok: true, user: publicSession };
   };
 
-  const login = ({ email, password }) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const users = readJson(USERS_KEY, []);
-    const matched =
-      SEEDED_PSYCHOLOGIST_ACCOUNTS.find((u) => u.email === cleanEmail) ||
-      users.find((u) => u.email === cleanEmail);
 
-    if (!matched) {
-      return {
-        ok: false,
-        error: 'Akun belum terdaftar. Periksa kembali emailmu atau buat akun baru.',
-      };
-    }
+const login = ({ email, password }) => {
+  const cleanEmail = email.trim().toLowerCase();
+  const users = readJson(USERS_KEY, []);
 
-    if (matched.password !== password) {
-      return {
-        ok: false,
-        error: 'Kata sandi tidak sesuai. Silakan coba lagi.',
-      };
-    }
+  const matched =
+    SEEDED_ADMIN_ACCOUNTS.find(
+      (u) => u.email === cleanEmail
+    ) ||
+    SEEDED_PSYCHOLOGIST_ACCOUNTS.find(
+      (u) => u.email === cleanEmail
+    ) ||
+    users.find(
+      (u) => u.email === cleanEmail
+    );
 
-    const { password: _omitted, ...publicSession } = matched;
-    const normalized = normalizeUserSession(publicSession);
-    setUser(normalized);
-    return { ok: true, user: normalized };
+  if (!matched) {
+    return {
+      ok: false,
+      error: 'Akun belum terdaftar. Periksa kembali emailmu atau buat akun baru.',
+    };
+  }
+
+  if (matched.password !== password) {
+    return {
+      ok: false,
+      error: 'Kata sandi tidak sesuai. Silakan coba lagi.',
+    };
+  }
+
+  const { password: _omitted, ...publicSession } = matched;
+  const normalized = normalizeUserSession(publicSession);
+
+  setUser(normalized);
+
+  return {
+    ok: true,
+    user: normalized,
   };
+};
+
 
   const loginDemo = () => {
     const users = readJson(USERS_KEY, []);

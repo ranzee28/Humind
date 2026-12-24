@@ -44,25 +44,39 @@ export default function AuthPage({ initialMode = 'login' }) {
     setFormError('');
   }, [initialMode]);
 
-  const redirectAfterAuth = (authenticatedUser = user) => {
-    if (authenticatedUser?.role === 'psychologist') {
-      const target =
-        location.state?.from && location.state.from.startsWith('/psychologist')
-          ? location.state.from
-          : '/psychologist';
-      navigate(target, { replace: true });
-      return;
-    }
+const redirectAfterAuth = (authenticatedUser = user) => {
+  // Admin diarahkan ke Admin Panel
+  if (authenticatedUser?.role === 'admin') {
+    navigate('/admin', { replace: true });
+    return;
+  }
 
+  // Psikolog diarahkan ke halaman psikolog
+  if (authenticatedUser?.role === 'psychologist') {
     const target =
-      location.state?.from && !location.state.from.startsWith('/psychologist')
+      location.state?.from &&
+      location.state.from.startsWith('/psychologist')
         ? location.state.from
-        : '/psychologists';
-    const nextState = location.state?.pendingPsychologistId
-      ? { pendingPsychologistId: location.state.pendingPsychologistId }
-      : undefined;
-    navigate(target, { replace: true, state: nextState });
-  };
+        : '/psychologist';
+
+    navigate(target, { replace: true });
+    return;
+  }
+
+  // Mahasiswa/client tetap menggunakan alur sebelumnya
+  const target =
+    location.state?.from &&
+    !location.state.from.startsWith('/psychologist') &&
+    !location.state.from.startsWith('/admin')
+      ? location.state.from
+      : '/psychologists';
+
+  const nextState = location.state?.pendingPsychologistId
+    ? { pendingPsychologistId: location.state.pendingPsychologistId }
+    : undefined;
+
+  navigate(target, { replace: true, state: nextState });
+};
 
   // Redirect if already signed in
   useEffect(() => {
