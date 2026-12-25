@@ -1,7 +1,6 @@
 import {
   ChatCircleText,
   UserCheck,
-  GraduationCap,
   Wind,
   Smiley,
   ShieldCheck,
@@ -24,16 +23,10 @@ export const NAV_SECTIONS = [
     menuTitle: 'Pilihan Layanan',
     items: [
       {
-        title: 'Humind for Individual',
+        title: 'Sesi Konseling',
         desc: 'Sesi 50 menit bersama psikolog klinis terverifikasi HIMPSI.',
         to: '/psychologists',
         icon: UserCheck,
-      },
-      {
-        title: 'Humind for Campus',
-        desc: 'Kemitraan kampus, BEM, dan subsidi kuota konseling mahasiswa.',
-        badge: 'Segera',
-        icon: GraduationCap,
       },
     ],
   },
@@ -78,12 +71,6 @@ export const NAV_SECTIONS = [
     },
     menuTitle: 'Mengenal Humind',
     items: [
-      {
-        title: '100% Psikolog SIPP',
-        desc: 'Seluruh mitra terverifikasi izin praktik aktif HIMPSI.',
-        to: '/psychologists',
-        icon: ShieldCheck,
-      },
       {
         title: 'Lebih Dekat dengan Humind',
         desc: 'Visi, misi, dan nilai ruang aman yang kami pegang.',

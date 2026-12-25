@@ -33,7 +33,7 @@ export default function Badge({
       className={cn(baseStyles, variants[variant] || variants.default, sizes[size], className)}
       {...props}
     >
-      {Icon && <Icon weight="duotone" className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+      {Icon && <Icon weight="fill" className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
       {children}
     </span>
   );

@@ -16,7 +16,12 @@ import {
 } from '@phosphor-icons/react';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
-import { SPECIALTIES } from '../../../data/specialties';
+import {
+  SPECIALTIES,
+  PSYCHOLOGY_APPROACHES,
+  MAX_PRACTITIONER_APPROACHES,
+  formatApproachesLabel,
+} from '../../../data/specialties';
 import { usePsychologistPortal } from '../context/PsychologistPortalContext';
 
 const METHOD_OPTIONS = [
@@ -25,10 +30,37 @@ const METHOD_OPTIONS = [
   { id: 'video', label: 'Video Call', icon: VideoCamera },
 ];
 
+function deriveInitialApproaches(profile) {
+  if (Array.isArray(profile.approach_slugs)) {
+    return {
+      slugs: profile.approach_slugs.slice(0, MAX_PRACTITIONER_APPROACHES),
+      custom: profile.approach_custom || '',
+      hasOther: Boolean(profile.approach_custom),
+    };
+  }
+  const text = String(profile.approach || '').toLowerCase();
+  const matchedSlugs = PSYCHOLOGY_APPROACHES.filter(
+    (a) =>
+      text.includes(a.slug) ||
+      text.includes(a.short_label.toLowerCase()) ||
+      (a.slug === 'mindfulness' && text.includes('mindfulness'))
+  )
+    .map((a) => a.slug)
+    .slice(0, MAX_PRACTITIONER_APPROACHES);
+  return {
+    slugs: matchedSlugs,
+    custom: matchedSlugs.length === 0 && profile.approach ? profile.approach : '',
+    hasOther: matchedSlugs.length === 0 && Boolean(profile.approach),
+  };
+}
+
 export default function PsychologistProfilePage() {
   const { profile, sippExpiryInfo, updateProfile } = usePsychologistPortal();
 
-  const [approach, setApproach] = useState(profile.approach || '');
+  const initialApproach = deriveInitialApproaches(profile);
+  const [approachSlugs, setApproachSlugs] = useState(initialApproach.slugs);
+  const [hasOtherApproach, setHasOtherApproach] = useState(initialApproach.hasOther);
+  const [customApproach, setCustomApproach] = useState(initialApproach.custom);
   const [languages, setLanguages] = useState(profile.languages || 'ID');
   const [yearsOfExperience, setYearsOfExperience] = useState(profile.years_of_experience || 0);
   const [bioSummary, setBioSummary] = useState(profile.bio_summary || '');
@@ -38,13 +70,53 @@ export default function PsychologistProfilePage() {
   const [errorNotice, setErrorNotice] = useState('');
 
   useEffect(() => {
-    setApproach(profile.approach || '');
+    const next = deriveInitialApproaches(profile);
+    setApproachSlugs(next.slugs);
+    setHasOtherApproach(next.hasOther);
+    setCustomApproach(next.custom);
     setLanguages(profile.languages || 'ID');
     setYearsOfExperience(profile.years_of_experience || 0);
     setBioSummary(profile.bio_summary || '');
     setSupportedMethods(profile.supported_methods || ['chat']);
     setSpecialtySlugs(profile.specialty_slugs || []);
   }, [profile]);
+
+  const totalSelectedApproaches = approachSlugs.length + (hasOtherApproach ? 1 : 0);
+  const computedApproachLabel = formatApproachesLabel(
+    approachSlugs,
+    hasOtherApproach ? customApproach : '',
+    ''
+  );
+
+  const toggleApproach = (slug) => {
+    setSavedNotice('');
+    setErrorNotice('');
+    setApproachSlugs((prev) => {
+      if (prev.includes(slug)) {
+        return prev.filter((item) => item !== slug);
+      }
+      if (prev.length + (hasOtherApproach ? 1 : 0) >= MAX_PRACTITIONER_APPROACHES) {
+        setErrorNotice(`Maksimal ${MAX_PRACTITIONER_APPROACHES} pendekatan yang dapat dipilih.`);
+        return prev;
+      }
+      return [...prev, slug];
+    });
+  };
+
+  const toggleOtherApproach = () => {
+    setSavedNotice('');
+    setErrorNotice('');
+    if (hasOtherApproach) {
+      setHasOtherApproach(false);
+      setCustomApproach('');
+      return;
+    }
+    if (approachSlugs.length >= MAX_PRACTITIONER_APPROACHES) {
+      setErrorNotice(`Maksimal ${MAX_PRACTITIONER_APPROACHES} pendekatan yang dapat dipilih.`);
+      return;
+    }
+    setHasOtherApproach(true);
+  };
 
   const toggleMethod = (methodId) => {
     setSavedNotice('');
@@ -86,8 +158,22 @@ export default function PsychologistProfilePage() {
       return;
     }
 
+    if (totalSelectedApproaches === 0) {
+      setErrorNotice('Pilih minimal 1 pendekatan konseling/terapi.');
+      return;
+    }
+
+    if (hasOtherApproach && !customApproach.trim()) {
+      setErrorNotice('Isi singkat nama pendekatan pada kolom Lainnya atau nonaktifkan opsi tersebut.');
+      return;
+    }
+
+    const finalCustom = hasOtherApproach ? customApproach.trim() : '';
+
     updateProfile({
-      approach: approach.trim(),
+      approach: formatApproachesLabel(approachSlugs, finalCustom, ''),
+      approach_slugs: approachSlugs,
+      approach_custom: finalCustom,
       languages: languages.trim() || 'ID',
       years_of_experience: Math.max(0, Number(yearsOfExperience) || 0),
       bio_summary: bioSummary.trim(),
@@ -209,50 +295,101 @@ export default function PsychologistProfilePage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Multi-Select Approach Picker (8 standard approaches + Lainnya, max 3) */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-humind-ink">
+              Pendekatan Konseling / Terapi
+            </p>
+            <span className="text-[11px] font-semibold text-humind-cobalt tabular-nums-clean">
+              {totalSelectedApproaches}/{MAX_PRACTITIONER_APPROACHES} dipilih
+            </span>
+          </div>
+          <p className="text-[11px] text-humind-neutral-500">
+            Pilih maksimal {MAX_PRACTITIONER_APPROACHES} pendekatan utama yang paling sering Anda gunakan.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {PSYCHOLOGY_APPROACHES.map((item) => {
+              const active = approachSlugs.includes(item.slug);
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  title={item.summary}
+                  onClick={() => toggleApproach(item.slug)}
+                  className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition-all ${
+                    active
+                      ? 'bg-humind-cobalt text-white border-humind-cobalt shadow-soft'
+                      : 'bg-humind-surface text-humind-neutral-700 border-transparent hover:border-humind-cobalt/40 hover:text-humind-cobalt'
+                  }`}
+                >
+                  {item.short_label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={toggleOtherApproach}
+              className={`px-3.5 py-2 rounded-full text-xs font-semibold border transition-all ${
+                hasOtherApproach
+                  ? 'bg-humind-ink text-white border-humind-ink'
+                  : 'bg-white text-humind-neutral-700 border-dashed border-humind-neutral-300 hover:border-humind-cobalt hover:text-humind-cobalt'
+              }`}
+            >
+              + Lainnya
+            </button>
+          </div>
+
+          {hasOtherApproach && (
+            <div className="pt-1 space-y-1">
+              <label htmlFor="prof-approach-custom" className="block text-[11px] font-semibold text-humind-ink">
+                Sebutkan singkat pendekatan lainnya
+              </label>
+              <input
+                id="prof-approach-custom"
+                type="text"
+                maxLength={40}
+                value={customApproach}
+                onChange={(e) => {
+                  setSavedNotice('');
+                  setErrorNotice('');
+                  setCustomApproach(e.target.value);
+                }}
+                placeholder="Contoh: Solution-Focused Brief Counseling"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-humind-neutral-200 text-sm text-humind-ink focus:outline-none focus:ring-2 focus:ring-humind-cobalt"
+              />
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 max-w-sm">
           <div className="space-y-1.5 min-w-0">
-            <label htmlFor="prof-approach" className="block text-xs font-semibold text-humind-ink">
-              Pendekatan Terapi
+            <label htmlFor="prof-lang" className="block text-xs font-semibold text-humind-ink">
+              Bahasa
             </label>
             <input
-              id="prof-approach"
+              id="prof-lang"
               type="text"
-              value={approach}
-              onChange={(e) => setApproach(e.target.value)}
-              placeholder="Contoh: Pendekatan CBT & Mindfulness"
+              value={languages}
+              onChange={(e) => setLanguages(e.target.value)}
+              placeholder="ID / EN"
               className="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-humind-neutral-200 text-sm text-humind-ink focus:outline-none focus:ring-2 focus:ring-humind-cobalt"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 min-w-0">
-            <div className="space-y-1.5 min-w-0">
-              <label htmlFor="prof-lang" className="block text-xs font-semibold text-humind-ink">
-                Bahasa
-              </label>
-              <input
-                id="prof-lang"
-                type="text"
-                value={languages}
-                onChange={(e) => setLanguages(e.target.value)}
-                placeholder="ID / EN"
-                className="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-humind-neutral-200 text-sm text-humind-ink focus:outline-none focus:ring-2 focus:ring-humind-cobalt"
-              />
-            </div>
-
-            <div className="space-y-1.5 min-w-0">
-              <label htmlFor="prof-exp" className="block text-xs font-semibold text-humind-ink">
-                Praktik (Thn)
-              </label>
-              <input
-                id="prof-exp"
-                type="number"
-                min={0}
-                max={60}
-                value={yearsOfExperience}
-                onChange={(e) => setYearsOfExperience(e.target.value)}
-                className="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-humind-neutral-200 text-sm text-humind-ink tabular-nums-clean focus:outline-none focus:ring-2 focus:ring-humind-cobalt"
-              />
-            </div>
+          <div className="space-y-1.5 min-w-0">
+            <label htmlFor="prof-exp" className="block text-xs font-semibold text-humind-ink">
+              Praktik (Thn)
+            </label>
+            <input
+              id="prof-exp"
+              type="number"
+              min={0}
+              max={60}
+              value={yearsOfExperience}
+              onChange={(e) => setYearsOfExperience(e.target.value)}
+              className="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-humind-neutral-200 text-sm text-humind-ink tabular-nums-clean focus:outline-none focus:ring-2 focus:ring-humind-cobalt"
+            />
           </div>
         </div>
 
@@ -369,9 +506,9 @@ export default function PsychologistProfilePage() {
               </div>
             </div>
 
-            {approach && (
+            {computedApproachLabel && (
               <p className="text-xs font-semibold text-humind-ink bg-white px-3 py-2 rounded-xl border border-humind-neutral-200/60">
-                {approach}
+                {computedApproachLabel}
               </p>
             )}
 

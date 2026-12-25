@@ -197,7 +197,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
             {/* Pathway Selector per PRD 1.1 (Mahasiswa Mandiri vs Kampus Mitra) */}
             <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-humind-surface">
               <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white text-humind-ink text-xs font-semibold shadow-sm">
-                <User weight="duotone" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
+                <User weight="fill" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
                 <span>Mandiri</span>
               </div>
               <button
@@ -205,7 +205,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
                 onClick={() => setShowCampusModal(true)}
                 className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-humind-neutral-600 hover:text-humind-ink text-xs font-semibold transition-colors"
               >
-                <GraduationCap weight="duotone" className="w-4 h-4 text-humind-neutral-500 shrink-0" aria-hidden="true" />
+                <GraduationCap weight="fill" className="w-4 h-4 text-humind-neutral-500 shrink-0" aria-hidden="true" />
                 <span>Kampus Mitra</span>
                 <span className="px-1.5 py-0.5 text-[9px] font-semibold rounded-md bg-humind-primary-50 text-humind-cobalt">
                   Segera
@@ -362,7 +362,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5">
                       <EyeSlash
-                        weight="duotone"
+                        weight="fill"
                         className="w-5 h-5 text-humind-cobalt shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
@@ -451,7 +451,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
                       onClick={handleDemoLogin}
                       className="w-full py-2.5 px-3.5 rounded-full border border-humind-neutral-200 bg-white hover:bg-humind-surface text-xs font-semibold text-humind-neutral-700 hover:text-humind-ink transition-colors inline-flex items-center justify-center gap-1.5"
                     >
-                      <User weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt shrink-0" aria-hidden="true" />
+                      <User weight="fill" className="w-3.5 h-3.5 text-humind-cobalt shrink-0" aria-hidden="true" />
                       <span>Demo Mahasiswa</span>
                     </button>
                     <button
@@ -459,7 +459,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
                       onClick={handleDemoPsychologistLogin}
                       className="w-full py-2.5 px-3.5 rounded-full border border-humind-primary-200 bg-humind-primary-50/60 hover:bg-humind-primary-50 text-xs font-semibold text-humind-cobalt transition-colors inline-flex items-center justify-center gap-1.5"
                     >
-                      <Stethoscope weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt shrink-0" aria-hidden="true" />
+                      <Stethoscope weight="fill" className="w-3.5 h-3.5 text-humind-cobalt shrink-0" aria-hidden="true" />
                       <span>Demo Psikolog</span>
                     </button>
                   </div>
@@ -487,7 +487,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
           {/* Bottom Calm Privacy Note */}
           <div className="flex items-center justify-between gap-3 pt-4 border-t border-humind-neutral-100 text-[11px] text-humind-neutral-500">
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck weight="duotone" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
+              <ShieldCheck weight="fill" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
               <span>Dilindungi UU PDP & Kode Etik HIMPSI</span>
             </span>
             <Link to="/wellness/grounding" className="font-semibold text-humind-cobalt hover:text-humind-ink whitespace-nowrap">
@@ -528,7 +528,7 @@ const redirectAfterAuth = (authenticatedUser = user) => {
               </button>
 
               <div className="w-11 h-11 rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center">
-                <GraduationCap weight="duotone" className="w-6 h-6" aria-hidden="true" />
+                <GraduationCap weight="fill" className="w-6 h-6" aria-hidden="true" />
               </div>
 
               <div className="space-y-1.5">

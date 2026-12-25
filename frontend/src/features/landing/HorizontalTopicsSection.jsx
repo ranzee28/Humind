@@ -38,7 +38,7 @@ function TopicCard({ topic, isActive, onActivate }) {
               : 'bg-humind-primary-50 text-humind-cobalt'
           }`}
         >
-          <Icon weight="duotone" className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+          <Icon weight="fill" className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
         </div>
 
         <div className="space-y-2">

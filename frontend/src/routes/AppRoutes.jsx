@@ -5,6 +5,8 @@ import LandingPage from '../features/landing/LandingPage';
 import { useAuth } from '../context/AuthContext';
 
 const PsychologistListPage = lazy(() => import('../features/psychologists/PsychologistListPage'));
+const ServiceGuidePage = lazy(() => import('../features/psychologists/ServiceGuidePage'));
+const PractitionerProfilePage = lazy(() => import('../features/psychologists/PractitionerProfilePage'));
 const WellnessPage = lazy(() => import('../features/wellness/WellnessPage'));
 const GroundingPage = lazy(() => import('../features/wellness/GroundingPage'));
 const MySchedulesPage = lazy(() => import('../features/schedules/MySchedulesPage'));
@@ -212,6 +214,8 @@ export default function AppRoutes() {
         <Route element={<MainLayout />}>
           <Route path="/" element={<LandingPage />} />
           <Route path="/psychologists" element={<PsychologistListPage />} />
+          <Route path="/psychologists/guide" element={<ServiceGuidePage />} />
+          <Route path="/psychologists/:practitionerId" element={<PractitionerProfilePage />} />
           <Route path="/wellness" element={<WellnessPage />} />
           <Route path="/wellness/grounding" element={<GroundingPage />} />
           <Route path="/about" element={<AboutPage />} />

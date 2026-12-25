@@ -245,7 +245,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
                 }`}
               >
                 <EyeSlash
-                  weight="duotone"
+                  weight="fill"
                   className={`w-5 h-5 ${isAnonymous ? 'text-humind-lime' : 'text-humind-cobalt'}`}
                   aria-hidden="true"
                 />
@@ -269,7 +269,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
                 }`}
               >
                 <UserCircle
-                  weight="duotone"
+                  weight="fill"
                   className={`w-5 h-5 ${!isAnonymous ? 'text-humind-lime' : 'text-humind-cobalt'}`}
                   aria-hidden="true"
                 />
@@ -328,7 +328,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
 
           {/* Live Preview */}
           <div className="rounded-2xl bg-humind-primary-50/70 border border-humind-primary-100 p-4 flex items-center gap-3">
-            <ShieldCheck weight="duotone" className="w-5 h-5 text-humind-cobalt shrink-0" aria-hidden="true" />
+            <ShieldCheck weight="fill" className="w-5 h-5 text-humind-cobalt shrink-0" aria-hidden="true" />
             <p className="text-xs text-humind-neutral-700 leading-relaxed">
               Tampil di antarmuka psikolog sebagai:{' '}
               <strong className="text-humind-ink font-semibold">{previewName}</strong>
@@ -404,7 +404,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
               role="alert"
               className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200/70 text-xs font-medium text-rose-700"
             >
-              <WarningCircle weight="duotone" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <WarningCircle weight="fill" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -414,7 +414,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
               role="status"
               className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-humind-wellness-50 border border-humind-wellness-100 text-xs font-medium text-humind-wellness-700"
             >
-              <CheckCircle weight="duotone" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <CheckCircle weight="fill" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{savedMsg}</span>
             </div>
           )}
@@ -469,7 +469,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
           <form onSubmit={handleChangePassword} className="bg-white rounded-[22px] p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Key weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                <Key weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                 <h3 className="font-sans text-sm font-semibold text-humind-ink">Keamanan Kata Sandi</h3>
               </div>
               {!isDemoAccount && (
@@ -700,7 +700,7 @@ function EmergencyContactTab({ user, updateProfile }) {
           </div>
 
           <div className="rounded-2xl bg-humind-surface p-4 flex items-start gap-3 text-xs text-humind-neutral-600 leading-relaxed">
-            <ShieldCheck weight="duotone" className="w-4 h-4 text-humind-cobalt shrink-0 mt-0.5" aria-hidden="true" />
+            <ShieldCheck weight="fill" className="w-4 h-4 text-humind-cobalt shrink-0 mt-0.5" aria-hidden="true" />
             <span>
               Kontak darurat <strong className="text-humind-ink">tidak pernah ditampilkan</strong> di ruang sesi anonim psikolog. Psikolog tetap hanya melihat nama samaranmu.
             </span>
@@ -711,7 +711,7 @@ function EmergencyContactTab({ user, updateProfile }) {
               role="alert"
               className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200/70 text-xs font-medium text-rose-700"
             >
-              <WarningCircle weight="duotone" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <WarningCircle weight="fill" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -721,7 +721,7 @@ function EmergencyContactTab({ user, updateProfile }) {
               role="status"
               className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-humind-wellness-50 border border-humind-wellness-100 text-xs font-medium text-humind-wellness-700"
             >
-              <CheckCircle weight="duotone" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <CheckCircle weight="fill" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{savedMsg}</span>
             </div>
           )}
@@ -1006,7 +1006,7 @@ function PaymentsHistoryTab({ orders }) {
         <div className="p-2 rounded-[30px] bg-humind-surface ring-1 ring-humind-ink/[0.06]">
           <div className="bg-white rounded-[22px] p-8 sm:p-12 text-center space-y-4">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center">
-              <Receipt weight="duotone" className="w-6 h-6" aria-hidden="true" />
+              <Receipt weight="fill" className="w-6 h-6" aria-hidden="true" />
             </div>
             <div className="space-y-1.5 max-w-md mx-auto">
               <h3 className="font-display text-xl font-semibold text-humind-ink">
@@ -1106,15 +1106,15 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
           <p className="text-xs font-medium text-humind-neutral-500">Kebiasaan Baik Tercatat</p>
           <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-humind-ink tabular-nums-clean">
-              <Drop weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
+              <Drop weight="fill" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
               <span>{stats.habits.water}× Air</span>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-humind-ink tabular-nums-clean">
-              <Monitor weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
+              <Monitor weight="fill" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
               <span>{stats.habits.screenBreak}× Rehat</span>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-humind-ink tabular-nums-clean">
-              <Wind weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
+              <Wind weight="fill" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
               <span>{stats.habits.breathing}× Napas</span>
             </span>
           </div>
@@ -1136,7 +1136,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
                   return (
                     <div key={row.score} className="flex items-center gap-3 text-xs">
                       <span className="w-24 shrink-0 inline-flex items-center gap-1.5 font-medium text-humind-neutral-700">
-                        <Icon weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                        <Icon weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                         <span>{MOOD_SHORT_LABELS[row.score]}</span>
                       </span>
                       <div className="flex-1 h-2.5 rounded-full bg-humind-surface overflow-hidden">
@@ -1201,7 +1201,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
         <div className="bg-white rounded-[22px] p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Notebook weight="duotone" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
+              <Notebook weight="fill" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
               <h3 className="font-sans text-base font-semibold text-humind-ink">
                 Riwayat Check-In Pribadi
               </h3>
@@ -1241,7 +1241,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
                 return (
                   <div key={entry.id} className="py-4 first:pt-1 last:pb-1 flex items-start gap-3.5">
                     <div className="w-10 h-10 rounded-xl bg-humind-surface text-humind-cobalt flex items-center justify-center shrink-0">
-                      <Icon weight="duotone" className="w-5 h-5" aria-hidden="true" />
+                      <Icon weight="fill" className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1249,7 +1249,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
                           Skala {score} · {entry.label}
                         </span>
                         <span className="inline-flex items-center gap-1 text-[11px] text-humind-neutral-400 tabular-nums-clean">
-                          <Clock weight="duotone" className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Clock weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{formatMoodDateTime(entry.logged_at)}</span>
                         </span>
                       </div>
@@ -1377,9 +1377,9 @@ export default function ClientAccountPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/15 text-xs font-semibold text-white">
                   {user?.isAnonymous ? (
-                    <EyeSlash weight="duotone" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
+                    <EyeSlash weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
                   ) : (
-                    <UserCircle weight="duotone" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
+                    <UserCircle weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
                   )}
                   <span>{user?.isAnonymous ? 'Mode Anonim Aktif' : 'Nama Asli Aktif'}</span>
                 </span>
@@ -1401,7 +1401,7 @@ export default function ClientAccountPage() {
               to="/my-schedules"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-full text-sm font-semibold text-white bg-humind-ink/30 hover:bg-humind-ink/50 ring-1 ring-white/25 transition-colors whitespace-nowrap"
             >
-              <CalendarBlank weight="duotone" className="w-4 h-4 text-humind-lime" aria-hidden="true" />
+              <CalendarBlank weight="fill" className="w-4 h-4 text-humind-lime" aria-hidden="true" />
               <span>Jadwal Saya</span>
             </Link>
             <Link
@@ -1443,7 +1443,7 @@ export default function ClientAccountPage() {
                 }`}
               >
                 <Icon
-                  weight="duotone"
+                  weight="fill"
                   className={`w-4 h-4 ${active ? 'text-humind-lime' : 'text-humind-cobalt'}`}
                   aria-hidden="true"
                 />

@@ -155,7 +155,7 @@ export function EmergencyModal({ isOpen, onClose }) {
             {/* Header */}
             <div className="flex items-start gap-3.5 pr-10">
               <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                <Heartbeat weight="duotone" className="w-6 h-6" aria-hidden="true" />
+                <Heartbeat weight="fill" className="w-6 h-6" aria-hidden="true" />
               </div>
               <div>
                 <h2
@@ -248,7 +248,7 @@ export function EmergencyModal({ isOpen, onClose }) {
             {/* Calming Exit & Non-IGD Notice */}
             <div className="pt-1 space-y-3">
               <div className="flex items-start gap-2.5 text-xs text-humind-neutral-600 leading-relaxed px-1">
-                <ShieldWarning weight="duotone" className="w-4 h-4 text-humind-neutral-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <ShieldWarning weight="fill" className="w-4 h-4 text-humind-neutral-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <p>
                   Humind adalah layanan konseling terjadwal dan bukan IGD medis. Bila ada ancaman keselamatan jiwa langsung, segera hubungi <strong className="text-humind-ink">112</strong> atau kunjungi IGD terdekat.
                 </p>
@@ -263,7 +263,7 @@ export function EmergencyModal({ isOpen, onClose }) {
                   onClick={onClose}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-humind-cobalt hover:text-humind-ink transition-colors whitespace-nowrap group"
                 >
-                  <Wind weight="duotone" className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <Wind weight="fill" className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Latihan Napas 60s</span>
                   <ArrowUpRight
                     weight="bold"

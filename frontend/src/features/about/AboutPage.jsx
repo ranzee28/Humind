@@ -231,7 +231,7 @@ export default function AboutPage() {
                 >
                   <div className="md:col-span-5 flex items-center gap-4">
                     <div className="w-11 h-11 rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center shrink-0">
-                      <Icon weight="duotone" className="w-5 h-5" aria-hidden="true" />
+                      <Icon weight="fill" className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <div>
                       <span className="text-[11px] font-semibold text-humind-neutral-400 tabular-nums-clean">
@@ -274,7 +274,7 @@ export default function AboutPage() {
                 to="/wellness/grounding"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-humind-ink bg-humind-surface hover:bg-humind-primary-50 hover:text-humind-cobalt transition-colors"
               >
-                <Wind weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                <Wind weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                 <span>Latihan Napas 60s</span>
               </Link>
             </div>

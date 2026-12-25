@@ -105,7 +105,7 @@ export default function GroundingPage() {
             </Link>
 
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-humind-lime">
-              <Wind weight="duotone" className="w-4 h-4" aria-hidden="true" />
+              <Wind weight="fill" className="w-4 h-4" aria-hidden="true" />
               <span>Metode Box Breathing 4-4-4-4</span>
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function GroundingPage() {
                 >
                   {isCompleted ? (
                     <>
-                      <CheckCircle weight="duotone" className="w-10 h-10 text-humind-lime" aria-hidden="true" />
+                      <CheckCircle weight="fill" className="w-10 h-10 text-humind-lime" aria-hidden="true" />
                       <span className="text-xs font-semibold text-white/90 mt-1">
                         Selesai 60s
                       </span>

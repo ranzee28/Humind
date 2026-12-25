@@ -212,7 +212,7 @@ export default function WellnessPage() {
             to="/wellness/grounding"
             className="inline-flex items-center gap-2 self-start lg:self-end px-5 py-3 rounded-full text-sm font-semibold text-white bg-humind-ink/30 hover:bg-humind-ink/50 ring-1 ring-white/25 transition-colors whitespace-nowrap"
           >
-            <Wind weight="duotone" className="w-4 h-4 text-humind-lime shrink-0" aria-hidden="true" />
+            <Wind weight="fill" className="w-4 h-4 text-humind-lime shrink-0" aria-hidden="true" />
             <span>Latihan Napas 60s</span>
           </Link>
         </div>
@@ -266,7 +266,7 @@ export default function WellnessPage() {
                                 : 'bg-white text-humind-cobalt shadow-sm'
                             }`}
                           >
-                            <Icon weight="duotone" className="w-6 h-6" aria-hidden="true" />
+                            <Icon weight="fill" className="w-6 h-6" aria-hidden="true" />
                           </div>
                           <div className="sm:space-y-0.5">
                             <span
@@ -347,7 +347,7 @@ export default function WellnessPage() {
                                       : 'bg-humind-surface text-humind-neutral-700 hover:bg-humind-primary-50 hover:text-humind-cobalt'
                                   }`}
                                 >
-                                  <Icon weight="duotone" className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <Icon weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
                                   <span>{habit.label}</span>
                                 </button>
                               );
@@ -399,7 +399,7 @@ export default function WellnessPage() {
                   className="py-6 space-y-6"
                 >
                   <div className="w-12 h-12 rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center">
-                    <CheckCircle weight="duotone" className="w-7 h-7" aria-hidden="true" />
+                    <CheckCircle weight="fill" className="w-7 h-7" aria-hidden="true" />
                   </div>
 
                   <div className="space-y-2 max-w-xl">
@@ -460,7 +460,7 @@ export default function WellnessPage() {
           <div className="rounded-[26px] bg-humind-surface p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Notebook weight="duotone" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
+                <Notebook weight="fill" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
                 <h3 className="font-sans text-sm font-semibold text-humind-ink truncate">
                   {isAuthenticated ? 'Riwayat Check-In Akunmu' : 'Riwayat Check-In Perangkat Ini'}
                 </h3>
@@ -480,7 +480,7 @@ export default function WellnessPage() {
             {isAuthenticated ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white text-[11px] text-humind-neutral-600">
                 <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                  <UserCircle weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt shrink-0" aria-hidden="true" />
+                  <UserCircle weight="fill" className="w-3.5 h-3.5 text-humind-cobalt shrink-0" aria-hidden="true" />
                   <span className="truncate font-medium text-humind-ink">{user?.email}</span>
                 </span>
                 {isClient && (
@@ -581,7 +581,7 @@ export default function WellnessPage() {
           {/* Grounding Shortcut Card in Deep Oceanic Blue */}
           <div className="rounded-[26px] bg-humind-cobalt-deep text-white p-6 space-y-4 overflow-hidden">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-humind-lime">
-              <Wind weight="duotone" className="w-4 h-4" aria-hidden="true" />
+              <Wind weight="fill" className="w-4 h-4" aria-hidden="true" />
               <span>Panic Grounding 60 Detik</span>
             </div>
             <h3 className="font-sans text-lg font-semibold leading-snug text-white">

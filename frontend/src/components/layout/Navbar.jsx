@@ -25,7 +25,7 @@ function NavItem({ item, onClick, isMobile = false }) {
   const content = (
     <>
       <div className="w-9 h-9 rounded-xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-humind-cobalt group-hover:text-white">
-        <Icon weight="duotone" className="w-4 h-4" aria-hidden="true" />
+        <Icon weight="fill" className="w-4 h-4" aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -83,7 +83,7 @@ function MegaDropdown({ section, onItemClick }) {
         <div className="col-span-5 bg-humind-cobalt text-white rounded-2xl p-4 flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center mb-3">
-              <PromoIcon weight="duotone" className="w-5 h-5 text-white" aria-hidden="true" />
+              <PromoIcon weight="fill" className="w-5 h-5 text-white" aria-hidden="true" />
             </div>
             <h4 className="font-sans text-sm font-semibold leading-snug text-white">
               {section.promo.title}
@@ -99,7 +99,7 @@ function MegaDropdown({ section, onItemClick }) {
           )}
         </div>
 
-        <div className="col-span-7 flex flex-col justify-center py-1">
+        <div className="col-span-7 flex flex-col justify-start py-1">
           <div className="text-xs font-semibold text-humind-neutral-400 mb-2 px-2.5">
             {section.menuTitle}
           </div>
@@ -254,7 +254,7 @@ export default function Navbar() {
                     to="/psychologist"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-humind-primary-50 text-humind-cobalt hover:bg-humind-cobalt hover:text-white transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt"
                   >
-                    <Stethoscope weight="duotone" className="w-4 h-4" aria-hidden="true" />
+                    <Stethoscope weight="fill" className="w-4 h-4" aria-hidden="true" />
                     <span>Portal Praktisi</span>
                   </Link>
                 ) : (
@@ -282,11 +282,11 @@ export default function Navbar() {
                   >
                     <span className="w-7 h-7 rounded-full bg-humind-cobalt text-white flex items-center justify-center shrink-0">
                       {isPsychologist ? (
-                        <ShieldCheck weight="duotone" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
+                        <ShieldCheck weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
                       ) : user?.isAnonymous ? (
-                        <EyeSlash weight="duotone" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
+                        <EyeSlash weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
                       ) : (
-                        <UserCircle weight="duotone" className="w-4 h-4" aria-hidden="true" />
+                        <UserCircle weight="fill" className="w-4 h-4" aria-hidden="true" />
                       )}
                     </span>
                     <span className="max-w-[140px] truncate">{displayName}</span>
@@ -336,7 +336,7 @@ export default function Navbar() {
                                 onClick={() => setIsUserMenuOpen(false)}
                                 className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-humind-ink hover:bg-humind-surface hover:text-humind-cobalt transition-colors"
                               >
-                                <Stethoscope weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                                <Stethoscope weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                                 <span>Buka Portal Praktisi</span>
                               </Link>
                             ) : (
@@ -346,7 +346,7 @@ export default function Navbar() {
                                   onClick={() => setIsUserMenuOpen(false)}
                                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-humind-ink hover:bg-humind-surface hover:text-humind-cobalt transition-colors"
                                 >
-                                  <GearSix weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                                  <GearSix weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                                   <span>Pengaturan Akun</span>
                                 </Link>
 
@@ -358,7 +358,7 @@ export default function Navbar() {
                                   }}
                                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-humind-ink hover:bg-humind-surface hover:text-humind-cobalt transition-colors text-left"
                                 >
-                                  <SlidersHorizontal weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                                  <SlidersHorizontal weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                                   <span>Atur Mode Anonim & Alias</span>
                                 </button>
 
@@ -367,7 +367,7 @@ export default function Navbar() {
                                   onClick={() => setIsUserMenuOpen(false)}
                                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-humind-ink hover:bg-humind-surface hover:text-humind-cobalt transition-colors"
                                 >
-                                  <Receipt weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                                  <Receipt weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                                   <span>Riwayat Pembayaran</span>
                                 </Link>
 
@@ -376,7 +376,7 @@ export default function Navbar() {
                                   onClick={() => setIsUserMenuOpen(false)}
                                   className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-humind-ink hover:bg-humind-surface hover:text-humind-cobalt transition-colors"
                                 >
-                                  <CalendarBlank weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                                  <CalendarBlank weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                                   <span>Sesi Konseling Saya</span>
                                 </Link>
                               </>
@@ -465,11 +465,11 @@ export default function Navbar() {
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-9 h-9 rounded-full bg-humind-cobalt text-white flex items-center justify-center shrink-0">
                       {isPsychologist ? (
-                        <ShieldCheck weight="duotone" className="w-4 h-4 text-humind-lime" aria-hidden="true" />
+                        <ShieldCheck weight="fill" className="w-4 h-4 text-humind-lime" aria-hidden="true" />
                       ) : user?.isAnonymous ? (
-                        <EyeSlash weight="duotone" className="w-4 h-4 text-humind-lime" aria-hidden="true" />
+                        <EyeSlash weight="fill" className="w-4 h-4 text-humind-lime" aria-hidden="true" />
                       ) : (
-                        <UserCircle weight="duotone" className="w-5 h-5" aria-hidden="true" />
+                        <UserCircle weight="fill" className="w-5 h-5" aria-hidden="true" />
                       )}
                     </span>
                     <div className="min-w-0">

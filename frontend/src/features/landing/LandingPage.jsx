@@ -186,7 +186,7 @@ export default function LandingPage() {
                   to="/wellness"
                   className="inline-flex items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3 rounded-full text-xs sm:text-sm font-semibold text-white bg-humind-ink/30 hover:bg-humind-ink/50 ring-1 ring-white/25 transition-colors duration-200 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-lime"
                 >
-                  <Smiley weight="duotone" className="w-4 h-4 text-humind-lime shrink-0" aria-hidden="true" />
+                  <Smiley weight="fill" className="w-4 h-4 text-humind-lime shrink-0" aria-hidden="true" />
                   <span>Mood Checker</span>
                 </Link>
               </div>
@@ -320,9 +320,9 @@ export default function LandingPage() {
             {/* Right: Anonymity & Format Commitment */}
             <div className="md:col-span-4 space-y-5">
               <div className="flex items-center gap-2 text-humind-cobalt">
-                <ChatCircleText weight="duotone" className="w-5 h-5" aria-hidden="true" />
-                <Phone weight="duotone" className="w-5 h-5" aria-hidden="true" />
-                <VideoCamera weight="duotone" className="w-5 h-5" aria-hidden="true" />
+                <ChatCircleText weight="fill" className="w-5 h-5" aria-hidden="true" />
+                <Phone weight="fill" className="w-5 h-5" aria-hidden="true" />
+                <VideoCamera weight="fill" className="w-5 h-5" aria-hidden="true" />
               </div>
               <h3 className="font-sans text-xl font-semibold tracking-[-0.01em] text-humind-ink leading-snug">
                 Cerita sesuai ritmemu, dengan nama samaran bila perlu.
@@ -457,7 +457,7 @@ export default function LandingPage() {
             {/* Left Copy */}
             <div className="lg:col-span-7 p-6 sm:p-12 lg:p-16 space-y-5 sm:space-y-6">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-humind-lime">
-                <Wind weight="duotone" className="w-4 h-4" aria-hidden="true" />
+                <Wind weight="fill" className="w-4 h-4" aria-hidden="true" />
                 <span>Panic Grounding 60 Detik</span>
               </div>
 
@@ -588,7 +588,7 @@ export default function LandingPage() {
                     className="space-y-6"
                   >
                     <div className="inline-flex items-center gap-2 text-xs font-semibold text-humind-lime">
-                      <ChatCircleText weight="duotone" className="w-4 h-4" aria-hidden="true" />
+                      <ChatCircleText weight="fill" className="w-4 h-4" aria-hidden="true" />
                       <span>Jawaban Humind</span>
                     </div>
 

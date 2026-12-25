@@ -81,7 +81,7 @@ export default function MySchedulesPage() {
         <div className="p-2 rounded-[30px] bg-humind-surface ring-1 ring-humind-ink/[0.06]">
           <div className="bg-white rounded-[22px] p-8 sm:p-12 text-center space-y-6">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center">
-              <CalendarBlank weight="duotone" className="w-7 h-7" aria-hidden="true" />
+              <CalendarBlank weight="fill" className="w-7 h-7" aria-hidden="true" />
             </div>
 
             <div className="space-y-2 max-w-md mx-auto">
@@ -100,21 +100,21 @@ export default function MySchedulesPage() {
             {/* Calm Reassurance Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto pt-2 text-left">
               <div className="p-4 rounded-2xl bg-humind-surface space-y-1.5">
-                <Clock weight="duotone" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
+                <Clock weight="fill" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
                 <p className="text-xs font-semibold text-humind-ink">50 menit penuh</p>
                 <p className="text-[11px] text-humind-neutral-500 leading-relaxed">
                   Waktu cukup lega untuk bercerita tanpa terburu-buru.
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-humind-surface space-y-1.5">
-                <EyeSlash weight="duotone" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
+                <EyeSlash weight="fill" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
                 <p className="text-xs font-semibold text-humind-ink">Opsi nama samaran</p>
                 <p className="text-[11px] text-humind-neutral-500 leading-relaxed">
                   Mode anonim dapat diaktifkan sebelum sesi dimulai.
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-humind-surface space-y-1.5">
-                <ShieldCheck weight="duotone" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
+                <ShieldCheck weight="fill" className="w-5 h-5 text-humind-cobalt" aria-hidden="true" />
                 <p className="text-xs font-semibold text-humind-ink">Terverifikasi HIMPSI</p>
                 <p className="text-[11px] text-humind-neutral-500 leading-relaxed">
                   Seluruh mitra konselor memiliki nomor SIPP aktif.
@@ -135,7 +135,7 @@ export default function MySchedulesPage() {
                 to="/wellness/grounding"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-humind-ink bg-humind-surface hover:bg-humind-primary-50 hover:text-humind-cobalt transition-colors"
               >
-                <Wind weight="duotone" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                <Wind weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
                 <span>Latihan Napas 60s</span>
               </Link>
             </div>

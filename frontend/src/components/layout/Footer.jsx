@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  ShieldCheck,
   PhoneCall,
-  GraduationCap,
   UserPlus,
   Question,
   FileText,
@@ -48,7 +46,7 @@ function FooterModal({ title, subtitle, icon: Icon, onClose, buttonLabel, childr
 
         <div className="flex items-start gap-3.5 pr-10">
           <div className="w-11 h-11 rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center shrink-0">
-            <Icon weight="duotone" className="w-5 h-5" aria-hidden="true" />
+            <Icon weight="fill" className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
             <h3 className="font-sans text-xl font-semibold tracking-[-0.01em] text-humind-ink leading-snug">
@@ -79,6 +77,7 @@ function FooterModal({ title, subtitle, icon: Icon, onClose, buttonLabel, childr
 export default function Footer() {
   const location = useLocation();
   const [modalType, setModalType] = useState(null);
+  const hideTopCta = location.pathname.startsWith('/psychologists');
 
   const handleScrollToTop = (e) => {
     if (location.pathname === '/') {
@@ -98,32 +97,34 @@ export default function Footer() {
   return (
     <footer className="bg-white pt-8 pb-4 px-3 sm:px-5 lg:px-6 mt-auto">
       <div className="max-w-[1400px] mx-auto rounded-[28px] sm:rounded-[36px] bg-humind-cobalt text-white overflow-hidden shadow-hero">
-        {/* Top CTA Band */}
-        <div className="px-5 sm:px-10 lg:px-14 pt-10 pb-8 sm:pt-12 sm:pb-10 lg:pt-16 lg:pb-12 border-b border-white/10 flex flex-col lg:flex-row lg:items-end justify-between gap-7">
-          <div className="space-y-4 max-w-xl">
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-[-0.015em] leading-[1.14] text-white">
-              Beri ruang tenang untuk{' '}
-              <span className="text-humind-lime">pikiranmu</span> hari ini.
-            </h2>
-            <p className="text-sm sm:text-base text-white/70 leading-relaxed max-w-[48ch]">
-              Pilih psikolog klinis berizin SIPP yang sesuai kebutuhanmu. Privasi terjaga dan tersedia opsi nama samaran.
-            </p>
-          </div>
+        {/* Top CTA Band (hidden on counseling & guide pages to avoid repeating the same call-to-action) */}
+        {!hideTopCta && (
+          <div className="px-5 sm:px-10 lg:px-14 pt-10 pb-8 sm:pt-12 sm:pb-10 lg:pt-16 lg:pb-12 border-b border-white/10 flex flex-col lg:flex-row lg:items-end justify-between gap-7">
+            <div className="space-y-4 max-w-xl">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-[-0.015em] leading-[1.14] text-white">
+                Beri ruang tenang untuk{' '}
+                <span className="text-humind-lime">pikiranmu</span> hari ini.
+              </h2>
+              <p className="text-sm sm:text-base text-white/70 leading-relaxed max-w-[48ch]">
+                Pilih Konselor atau Psikolog yang sesuai kebutuhanmu. Privasi terjaga dan tersedia opsi nama samaran.
+              </p>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link to="/psychologists" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-lime rounded-full">
-              <ActionPill tone="white" size="lg">
-                Mulai Konseling
-              </ActionPill>
-            </Link>
-            <Link
-              to="/wellness/grounding"
-              className="px-5 py-3 rounded-full text-sm font-semibold text-white/90 hover:text-white border border-white/20 hover:border-white/40 transition-colors whitespace-nowrap"
-            >
-              Latihan Napas 60 Detik
-            </Link>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link to="/psychologists" className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-lime rounded-full">
+                <ActionPill tone="white" size="lg">
+                  Mulai Konseling
+                </ActionPill>
+              </Link>
+              <Link
+                to="/wellness/grounding"
+                className="px-5 py-3 rounded-full text-sm font-semibold text-white/90 hover:text-white border border-white/20 hover:border-white/40 transition-colors whitespace-nowrap"
+              >
+                Latihan Napas 60 Detik
+              </Link>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Main Structured 3-Column Grid */}
         <div className="px-5 sm:px-10 lg:px-14 py-10 sm:py-12 lg:py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 sm:gap-10">
@@ -139,13 +140,8 @@ export default function Footer() {
             </Link>
 
             <p className="text-sm text-white/65 leading-relaxed max-w-[36ch]">
-              Platform telekonseling kesehatan mental ramah mahasiswa dan dewasa muda dengan psikolog klinis berizin resmi HIMPSI.
+              Ruang telekonseling untuk mahasiswa dan dewasa muda bersama Konselor dan Psikolog. Aman, rahasia, dan bisa dimulai secara anonim.
             </p>
-
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/[0.06] border border-white/10 text-xs text-white/85">
-              <ShieldCheck weight="duotone" className="w-4 h-4 text-humind-lime shrink-0" aria-hidden="true" />
-              <span>100% Mitra Terverifikasi SIPP Aktif</span>
-            </div>
           </div>
 
           {/* Column 2: Navigation */}
@@ -155,7 +151,12 @@ export default function Footer() {
               <ul className="space-y-2.5 text-sm text-white/75">
                 <li>
                   <Link to="/psychologists" className="hover:text-white transition-colors">
-                    Cari Psikolog SIPP
+                    Konselor &amp; Psikolog
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/psychologists/guide" className="hover:text-white transition-colors">
+                    Panduan Pilih Layanan
                   </Link>
                 </li>
                 <li>
@@ -171,19 +172,10 @@ export default function Footer() {
                 <li>
                   <button
                     type="button"
-                    onClick={() => setModalType('campus')}
-                    className="hover:text-white transition-colors text-left"
-                  >
-                    Humind for Campus
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
                     onClick={() => setModalType('join')}
                     className="hover:text-white transition-colors text-left"
                   >
-                    Gabung Mitra Psikolog
+                    Gabung Mitra
                   </button>
                 </li>
               </ul>
@@ -241,15 +233,15 @@ export default function Footer() {
           <div className="lg:col-span-4 space-y-3.5">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-white/65">Bantuan Darurat 24 Jam</h3>
-              <span className="text-[11px] font-semibold text-rose-200">Bebas pulsa</span>
+              <span className="text-[11px] font-semibold text-rose-200">Siaga 24 jam</span>
             </div>
 
             <div className="divide-y divide-white/15 rounded-2xl bg-white/[0.08] border border-white/15 px-4">
               {EMERGENCY_HOTLINES.map((item) => (
                 <div key={item.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-white truncate">{item.name}</p>
-                    <p className="text-[11px] text-white/55 truncate mt-0.5">{item.desc}</p>
+                    <p className="text-xs font-semibold text-white">{item.name}</p>
+                    <p className="text-[11px] text-white/60 leading-snug mt-0.5">{item.desc}</p>
                   </div>
                   <a
                     href={`tel:${item.tel}`}
@@ -267,7 +259,7 @@ export default function Footer() {
         {/* Non-IGD Medical Disclaimer Bar */}
         <div className="mx-5 sm:mx-10 lg:mx-14 mb-8 p-4 rounded-2xl bg-white/[0.08] border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <ShieldWarning weight="duotone" className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <ShieldWarning weight="fill" className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-xs text-white/70 leading-relaxed max-w-3xl">
               <strong className="text-white">Penafian medis:</strong> Humind berfokus pada konseling non-kegawatdaruratan dan bukan pengganti Instalasi Gawat Darurat (IGD). Jika berada dalam kondisi krisis keselamatan jiwa, segera hubungi SEJIWA 119 ext 8 atau 112.
             </p>
@@ -300,7 +292,7 @@ export default function Footer() {
               rel="noopener noreferrer"
               className="hover:text-white transition-colors inline-flex items-center gap-1"
             >
-              <span>Kode Etik <strong className="font-semibold text-white">HIMPSI</strong></span>
+              <span>Kode Etik <strong className="font-semibold text-white">Psikologi</strong></span>
               <ArrowUpRight weight="bold" className="w-3 h-3" aria-hidden="true" />
             </a>
           </div>
@@ -308,34 +300,20 @@ export default function Footer() {
       </div>
 
       {/* Preserved Interactive Footer Modals */}
-      {modalType === 'campus' && (
-        <FooterModal
-          title="Humind for Campus"
-          subtitle="Program kemitraan institusi pendidikan tinggi (Segera hadir)"
-          icon={GraduationCap}
-          onClose={() => setModalType(null)}
-          buttonLabel="Mengerti dan Tutup"
-        >
-          <p>
-            Kami sedang menyiapkan ekosistem kesehatan mental terpadu untuk universitas, mencakup subsidi kuota konseling mahasiswa, pendampingan peer-counselor kampus, serta laporan kesejahteraan kampus secara anonim.
-          </p>
-        </FooterModal>
-      )}
-
       {modalType === 'join' && (
         <FooterModal
-          title="Gabung Sebagai Mitra Psikolog"
-          subtitle="Rekrutmen mitra psikolog klinis berlisensi SIPP (Segera hadir)"
+          title="Gabung Sebagai Mitra"
+          subtitle="Rekrutmen mitra Psikolog dan Konselor (Segera hadir)"
           icon={UserPlus}
           onClose={() => setModalType(null)}
           buttonLabel="Saya Mengerti"
         >
           <p>
-            Humind mengundang Psikolog Klinis dengan Surat Izin Praktik Psikologi (SIPP) aktif dari HIMPSI untuk berkolaborasi menyediakan telekonseling yang aman dan terjangkau bagi generasi muda.
+            Humind membuka kolaborasi bagi Psikolog dan Konselor yang memenuhi kualifikasi profesi serta izin praktik aktif sesuai bidangnya untuk menghadirkan layanan konseling yang aman dan terjangkau bagi mahasiswa.
           </p>
           <div className="bg-humind-surface rounded-2xl p-4 space-y-2 text-xs text-humind-ink">
-            <p>1. Pendidikan minimal Magister Profesi Psikologi Klinis (S2).</p>
-            <p>2. Memiliki nomor SIPP aktif dan terdaftar resmi di HIMPSI.</p>
+            <p>1. Kualifikasi pendidikan sesuai jalur profesi (Psikolog atau Konselor).</p>
+            <p>2. Dokumen registrasi dan izin praktik aktif yang terverifikasi sesuai ketentuan berlaku.</p>
             <p>3. Jadwal praktik fleksibel melalui Chat, Voice Call, atau Video Call.</p>
           </div>
         </FooterModal>
@@ -353,19 +331,19 @@ export default function Footer() {
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
               <h4 className="font-semibold text-humind-ink text-xs">Apakah identitas saya aman saat konseling?</h4>
               <p className="text-xs text-humind-neutral-600">
-                Aman. Kamu dapat mengaktifkan Mode Curhat Anonim dengan nama samaran agar psikolog hanya melihat alias yang kamu pilih.
+                Aman. Kamu dapat mengaktifkan Mode Curhat Anonim dengan nama samaran agar Konselor maupun Psikolog hanya melihat alias yang kamu pilih.
               </p>
             </div>
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
               <h4 className="font-semibold text-humind-ink text-xs">Berapa durasi setiap sesi konseling?</h4>
               <p className="text-xs text-humind-neutral-600">
-                Setiap sesi berlangsung selama 50 menit penuh melalui Chat interaktif, Voice Call, atau Video Call.
+                Durasi standar 50 menit per sesi (maksimal 60 menit) melalui Chat, Voice Call, atau Video Call. Paket 2 sesi juga dapat dijalankan langsung tanpa jeda.
               </p>
             </div>
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
-              <h4 className="font-semibold text-humind-ink text-xs">Apakah semua psikolog memiliki izin resmi?</h4>
+              <h4 className="font-semibold text-humind-ink text-xs">Apa bedanya layanan Konselor dan Psikolog?</h4>
               <p className="text-xs text-humind-neutral-600">
-                Ya, 100% psikolog mitra telah terverifikasi memiliki SIPP aktif dari Himpunan Psikologi Indonesia (HIMPSI).
+                Konselor melayani bimbingan ringan, perencanaan aksi, dan screening awal. Psikolog melayani asesmen dan pendampingan lebih mendalam sesuai bidang kompetensinya.
               </p>
             </div>
           </div>
@@ -387,11 +365,11 @@ export default function Footer() {
             </div>
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
               <h4 className="font-semibold text-humind-ink">2. Mode Curhat Anonim</h4>
-              <p>Saat mode anonim aktif, nama asli dan identitas kampusmu disamarkan penuh agar kamu lebih nyaman bercerita.</p>
+              <p>Saat mode anonim aktif, nama asli dan identitas kampusmu disamarkan agar kamu lebih nyaman bercerita.</p>
             </div>
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
-              <h4 className="font-semibold text-humind-ink">3. Kerahasiaan Rekam Psikologis</h4>
-              <p>Catatan sesi tunduk pada Kode Etik Psikologi HIMPSI, kecuali dalam kondisi darurat keselamatan jiwa sesuai hukum berlaku.</p>
+              <h4 className="font-semibold text-humind-ink">3. Kerahasiaan Catatan &amp; Inventori</h4>
+              <p>Catatan sesi dan hasil inventori awal (seperti DASS-21) hanya dapat diakses oleh praktisi terkait dan tunduk pada kode etik profesi yang berlaku, kecuali pada kondisi darurat keselamatan jiwa sesuai hukum.</p>
             </div>
           </div>
         </FooterModal>
@@ -411,12 +389,12 @@ export default function Footer() {
               <p>Humind bukan fasilitas rawat inap psikiatri atau IGD. Untuk kondisi darurat medis akut, hubungi 112 atau SEJIWA 119 ext 8.</p>
             </div>
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
-              <h4 className="font-semibold text-humind-ink">2. Durasi Sesi Terstandarisasi</h4>
-              <p>Setiap sesi konseling berlangsung 50 menit penuh sesuai jadwal yang kamu pesan.</p>
+              <h4 className="font-semibold text-humind-ink">2. Durasi &amp; Cakupan Sesi</h4>
+              <p>Setiap sesi berlangsung 50 menit normal (maksimal 60 menit). Layanan Konselor berfokus pada bimbingan dan screening awal, sedangkan Psikolog sesuai bidang kompetensinya tanpa peresepan obat.</p>
             </div>
             <div className="p-3.5 rounded-2xl bg-humind-surface space-y-1">
               <h4 className="font-semibold text-humind-ink">3. Etika Interaksi Saling Menghormati</h4>
-              <p>Pengguna dan psikolog menjaga ruang interaksi yang aman, empatik, dan bebas dari pelecehan atau intimidasi.</p>
+              <p>Pengguna dan praktisi menjaga ruang interaksi yang aman, empatik, dan bebas dari pelecehan atau intimidasi.</p>
             </div>
           </div>
         </FooterModal>

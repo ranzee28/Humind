@@ -131,7 +131,7 @@ export default function IdentityModal({ isOpen, onClose }) {
                   }`}
                 >
                   <EyeSlash
-                    weight="duotone"
+                    weight="fill"
                     className={`w-5 h-5 ${isAnonymous ? 'text-humind-lime' : 'text-humind-cobalt'}`}
                     aria-hidden="true"
                   />
@@ -154,7 +154,7 @@ export default function IdentityModal({ isOpen, onClose }) {
                   }`}
                 >
                   <UserCircle
-                    weight="duotone"
+                    weight="fill"
                     className={`w-5 h-5 ${!isAnonymous ? 'text-humind-lime' : 'text-humind-cobalt'}`}
                     aria-hidden="true"
                   />
@@ -203,7 +203,7 @@ export default function IdentityModal({ isOpen, onClose }) {
 
               {/* Live Psychologist View Preview */}
               <div className="rounded-2xl bg-humind-surface p-3.5 flex items-center gap-2.5 text-xs text-humind-neutral-600">
-                <ShieldCheck weight="duotone" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
+                <ShieldCheck weight="fill" className="w-4 h-4 text-humind-cobalt shrink-0" aria-hidden="true" />
                 <span>
                   Tampil di ruang psikolog sebagai:{' '}
                   <strong className="text-humind-ink">{previewName}</strong>
