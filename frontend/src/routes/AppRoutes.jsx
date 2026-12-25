@@ -21,6 +21,30 @@ const AdminDashboardPage = lazy(() =>
   import('../features/admin/pages/AdminDashboardPage')
 );
 
+const AdminUsersPage = lazy(() =>
+  import('../features/admin/pages/AdminUsersPage')
+);
+
+const AdminPsychologistsPage = lazy(() =>
+  import('../features/admin/pages/AdminPsychologistsPage')
+);
+
+const AdminSchedulesPage = lazy(() =>
+  import('../features/admin/pages/AdminSchedulesPage')
+);
+
+const AdminTransactionsPage = lazy(() =>
+  import('../features/admin/pages/AdminTransactionsPage')
+);
+
+const AdminReportsPage = lazy(() =>
+  import('../features/admin/pages/AdminReportsPage')
+);
+
+const AdminSettingsPage = lazy(() =>
+  import('../features/admin/pages/AdminSettingsPage')
+);
+
 // Psychologist Portal (Role: 'psychologist')
 const PsychologistPortalContextWrapper = lazy(async () => {
   const [{ Outlet }, { PsychologistPortalProvider }] = await Promise.all([
@@ -118,7 +142,7 @@ export default function AppRoutes() {
         <Route path="/login" element={<AuthPage initialMode="login" />} />
         <Route path="/register" element={<AuthPage initialMode="register" />} />
 
-        {/* Admin Panel (Role: 'admin') */}
+{/* Admin Panel (Role: 'admin') */}
 <Route
   path="/admin"
   element={
@@ -130,8 +154,30 @@ export default function AppRoutes() {
     </RequireRole>
   }
 >
-  <Route index element={<AdminDashboardPage />} />
-  <Route path="*" element={<Navigate to="/admin" replace />} />
+<Route index element={<AdminDashboardPage />} />
+
+<Route path="users" element={<AdminUsersPage />} />
+
+<Route
+  path="psychologists"
+  element={<AdminPsychologistsPage />}
+/>
+
+<Route
+  path="schedules"
+  element={<AdminSchedulesPage />}
+/>
+
+<Route
+  path="transactions"
+  element={<AdminTransactionsPage />}
+/>
+
+<Route path="reports" element={<AdminReportsPage />} />
+
+<Route path="settings" element={<AdminSettingsPage />} />
+
+<Route path="*" element={<Navigate to="/admin" replace />} />
 </Route>
 
         {/* Portal Khusus Psikolog Mitra (SIPP Terverifikasi) */}
