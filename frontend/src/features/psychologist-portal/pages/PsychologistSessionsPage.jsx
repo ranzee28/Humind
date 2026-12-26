@@ -15,9 +15,12 @@ import {
   X,
   LockSimple,
   PhoneCall,
+  ClipboardText,
 } from '@phosphor-icons/react';
 import Badge from '../../../components/common/Badge';
 import Button from '../../../components/common/Button';
+import Dass21PsychologistCard from '../components/Dass21PsychologistCard';
+import { findDass21ForPortalSession } from '../../../utils/dass21';
 import {
   usePsychologistPortal,
   formatIndonesianDate,
@@ -34,6 +37,7 @@ const METHOD_META = {
 
 export default function PsychologistSessionsPage() {
   const {
+    isCounselor,
     upcomingSessions,
     completedSessions,
     noShowSessions,
@@ -159,6 +163,11 @@ export default function PsychologistSessionsPage() {
                       {session.is_crisis_alert && (
                         <Badge variant="crisis" size="sm" icon={ShieldWarning}>
                           Rujukan Krisis Aktif
+                        </Badge>
+                      )}
+                      {!isCounselor && findDass21ForPortalSession(session) && (
+                        <Badge variant="success" size="sm" icon={ClipboardText}>
+                          DASS-21 Masuk
                         </Badge>
                       )}
                     </div>
@@ -324,6 +333,15 @@ export default function PsychologistSessionsPage() {
                   <span className="font-semibold text-humind-wellness-700">Disetujui klien</span>
                 </div>
               </div>
+
+              {/* Private Pre-Session DASS-21 Results (Psychologist Only) */}
+              {!isCounselor && (
+                <Dass21PsychologistCard
+                  submission={findDass21ForPortalSession(selectedSession)}
+                  session={selectedSession}
+                  compact
+                />
+              )}
 
               {/* Crisis Escalation Quick Control (PRD 5.6) */}
               <div className="rounded-2xl bg-humind-crisis-50/70 border border-humind-crisis-200/70 p-4 space-y-2.5">

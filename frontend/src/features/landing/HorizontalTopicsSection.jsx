@@ -68,7 +68,7 @@ function TopicCard({ topic, isActive, onActivate }) {
           {topic.tag}
         </span>
         <Link
-          to={`/psychologists?specialty=${topic.id}`}
+          to={`/psikolog?specialty=${topic.id}`}
           className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
             isActive
               ? 'text-humind-lime hover:text-white'

@@ -18,6 +18,7 @@ import {
   CheckCircle,
   UserMinus,
   NotePencil,
+  ClipboardText,
   ClockCounterClockwise,
   X,
   DotsSixVertical,
@@ -27,6 +28,8 @@ import {
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
 import CallStagePanel from '../components/CallStagePanel';
+import Dass21PsychologistCard from '../components/Dass21PsychologistCard';
+import { findDass21ForPortalSession } from '../../../utils/dass21';
 import {
   usePsychologistPortal,
   formatIndonesianDate,
@@ -76,6 +79,7 @@ export default function PsychologistSessionRoomPage() {
   const navigate = useNavigate();
   const {
     profile,
+    isCounselor,
     sessions,
     getPreviousSessionsForClient,
     markSessionOngoing,
@@ -88,6 +92,7 @@ export default function PsychologistSessionRoomPage() {
 
   const session = sessions.find((s) => s.id === sessionId) || null;
   const previousSessions = getPreviousSessionsForClient(session);
+  const dassSubmission = !isCounselor ? findDass21ForPortalSession(session) : null;
 
   // 50-minute deterministic timer state
   const [remainingSeconds, setRemainingSeconds] = useState(TOTAL_SESSION_SECONDS);
@@ -771,46 +776,90 @@ export default function PsychologistSessionRoomPage() {
           </div>
         </div>
 
-        {/* Right Pane: Private Clinical Notes & Client Context/History */}
+        {/* Right Pane: Private Clinical Notes, DASS-21 & Client History */}
         <aside className="w-full lg:flex-1 min-w-0 bg-white rounded-[26px] border border-humind-neutral-200/80 flex flex-col overflow-hidden">
           {/* Panel Tab Header */}
-          <div className="p-3 border-b border-humind-neutral-100 grid grid-cols-2 gap-1.5 bg-humind-surface/50">
+          <div
+            className={`p-3 border-b border-humind-neutral-100 grid gap-1.5 bg-humind-surface/50 ${
+              isCounselor ? 'grid-cols-2' : 'grid-cols-3'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setSideTab('private_note')}
-              className={`py-2 px-3 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
                 sideTab === 'private_note'
                   ? 'bg-humind-ink text-white shadow-sm'
                   : 'text-humind-neutral-600 hover:text-humind-ink hover:bg-white'
               }`}
             >
               <LockSimple weight="duotone" className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Catatan Privat</span>
+              <span className="truncate">Catatan Privat</span>
             </button>
+            {!isCounselor && (
+              <button
+                type="button"
+                onClick={() => setSideTab('dass21')}
+                className={`py-2 px-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  sideTab === 'dass21'
+                    ? 'bg-humind-ink text-white shadow-sm'
+                    : 'text-humind-neutral-600 hover:text-humind-ink hover:bg-white'
+                }`}
+              >
+                <ClipboardText weight="duotone" className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">DASS-21</span>
+                {dassSubmission && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-humind-lime shrink-0"
+                    title="Hasil DASS-21 tersedia"
+                  />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSideTab('history')}
-              className={`py-2 px-3 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-2.5 rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
                 sideTab === 'history'
                   ? 'bg-humind-ink text-white shadow-sm'
                   : 'text-humind-neutral-600 hover:text-humind-ink hover:bg-white'
               }`}
             >
               <ClockCounterClockwise weight="duotone" className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Konteks & Riwayat ({previousSessions.length})</span>
+              <span className="truncate">Riwayat ({previousSessions.length})</span>
             </button>
           </div>
 
-          {sideTab === 'private_note' ? (
+          {!isCounselor && sideTab === 'dass21' ? (
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
+              <Dass21PsychologistCard
+                submission={dassSubmission}
+                session={session}
+                defaultExpanded
+              />
+            </div>
+          ) : sideTab === 'private_note' ? (
             <form onSubmit={handleSavePrivateNote} className="p-5 space-y-4 flex-1 flex flex-col">
               {/* Strict Privacy Boundary Banner */}
               <div className="p-3.5 rounded-2xl bg-humind-ink text-white space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-humind-lime">
                   <LockSimple weight="fill" className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Catatan Klinis Privat · Hanya Anda</span>
+                  <span>
+                    {isCounselor
+                      ? 'Catatan Bimbingan Privat · Hanya Anda'
+                      : 'Catatan Klinis Privat · Hanya Anda'}
+                  </span>
                 </div>
                 <p className="text-[11px] text-white/80 leading-relaxed">
-                  Terenkripsi dan <strong>tidak pernah tampil di akun klien</strong>. Rangkuman yang dibagikan ke klien diisi terpisah di menu <em>Rangkuman Pasca-Sesi</em>.
+                  {isCounselor ? (
+                    <>
+                      Untuk <strong>bimbingan &amp; screening awal</strong> (tanpa diagnosis klinis). Tidak pernah tampil di akun klien. Bila gejala terasa berat, sarankan rujukan ke <strong>Psikolog</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Terenkripsi dan <strong>tidak pernah tampil di akun klien</strong>. Rangkuman yang dibagikan ke klien diisi terpisah di menu <em>Rangkuman Pasca-Sesi</em>.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -849,28 +898,40 @@ export default function PsychologistSessionRoomPage() {
 
               <div className="space-y-1.5">
                 <label htmlFor="priv-obs" className="block text-xs font-semibold text-humind-ink">
-                  Observasi Klinis & Afek
+                  {isCounselor
+                    ? 'Ringkasan Bimbingan & Screening Awal'
+                    : 'Observasi Klinis & Afek'}
                 </label>
                 <textarea
                   id="priv-obs"
                   rows={3}
                   value={observation}
                   onChange={(e) => setObservation(e.target.value)}
-                  placeholder="Catat afek, pola komunikasi, pemicu stres yang muncul selama sesi..."
+                  placeholder={
+                    isCounselor
+                      ? 'Catat topik utama, tujuan bimbingan, dan hal penting selama sesi (tanpa diagnosis)...'
+                      : 'Catat afek, pola komunikasi, pemicu stres yang muncul selama sesi...'
+                  }
                   className="w-full px-3.5 py-2.5 rounded-2xl border border-humind-neutral-200 text-xs sm:text-sm text-humind-ink focus:outline-none focus:ring-2 focus:ring-humind-cobalt leading-relaxed"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="priv-hyp" className="block text-xs font-semibold text-humind-ink">
-                  Hipotesis Klinis / Catatan Intervensi
+                  {isCounselor
+                    ? 'Catatan Tindak Lanjut / Saran Rujuk'
+                    : 'Hipotesis Klinis / Catatan Intervensi'}
                 </label>
                 <textarea
                   id="priv-hyp"
                   rows={3}
                   value={clinicalHypothesis}
                   onChange={(e) => setClinicalHypothesis(e.target.value)}
-                  placeholder="Pola kognitif/perilaku, pendekatan yang merespons baik, atau hal yang perlu digali hati-hati..."
+                  placeholder={
+                    isCounselor
+                      ? 'Langkah praktis yang disepakati, atau catatan bila perlu dirujuk ke Psikolog...'
+                      : 'Pola kognitif/perilaku, pendekatan yang merespons baik, atau hal yang perlu digali hati-hati...'
+                  }
                   className="w-full px-3.5 py-2.5 rounded-2xl border border-humind-neutral-200 text-xs sm:text-sm text-humind-ink focus:outline-none focus:ring-2 focus:ring-humind-cobalt leading-relaxed"
                 />
               </div>
@@ -920,6 +981,15 @@ export default function PsychologistSessionRoomPage() {
                   </p>
                 )}
               </div>
+
+              {/* Private Pre-Session DASS-21 Results (Psychologist Only) */}
+              {!isCounselor && (
+                <Dass21PsychologistCard
+                  submission={dassSubmission}
+                  session={session}
+                  compact
+                />
+              )}
 
               {/* Previous Sessions History for Continuity */}
               <div className="space-y-3">

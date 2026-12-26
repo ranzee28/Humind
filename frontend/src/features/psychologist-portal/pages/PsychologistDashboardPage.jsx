@@ -33,6 +33,7 @@ const METHOD_META = {
 export default function PsychologistDashboardPage() {
   const {
     profile,
+    isCounselor,
     sippExpiryInfo,
     availableBalanceIdr,
     todaySessions,
@@ -46,8 +47,8 @@ export default function PsychologistDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* SIPP Renewal Reminder Banner (H-60 / Expired) */}
-      {(sippExpiryInfo.status === 'expiring_soon' || sippExpiryInfo.status === 'expired') && (
+      {/* SIPP Renewal Reminder Banner (H-60 / Expired) — Psychologist only */}
+      {!isCounselor && (sippExpiryInfo.status === 'expiring_soon' || sippExpiryInfo.status === 'expired') && (
         <section
           className={`rounded-[22px] p-4 sm:px-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             sippExpiryInfo.status === 'expired'
@@ -84,7 +85,7 @@ export default function PsychologistDashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-humind-lime text-xs font-semibold">
               <ShieldCheck weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{profile.sipp_number} · Terverifikasi</span>
+              <span>{isCounselor ? 'Konselor Sebaya · Aktif' : `${profile.sipp_number} · Terverifikasi`}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white/90 text-xs font-medium">
               <span>{profile.is_active ? 'Status: Aktif di Direktori' : 'Status: Sedang Jeda'}</span>

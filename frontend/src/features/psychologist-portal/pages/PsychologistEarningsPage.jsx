@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Wallet,
   Bank,
-  Clock,
   CheckCircle,
   Info,
   ArrowUpRight,
@@ -56,15 +55,19 @@ function formatDateTime(isoStr) {
 
 export default function PsychologistEarningsPage() {
   const {
+    isCounselor,
+    revenueSharePercent,
     payoutAccount,
     payouts,
     earningLedger,
     availableBalanceIdr,
     requestedPayoutIdr,
-    pendingSessionsValueIdr,
     totalPaidOutIdr,
     requestPayout,
   } = usePsychologistPortal();
+
+  const sharePercent = revenueSharePercent || REVENUE_SHARE_PERCENT;
+  const completedLedger = earningLedger.filter((row) => row.earning_status !== 'pending');
 
   const [activeTab, setActiveTab] = useState('ledger'); // 'ledger' | 'payouts'
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
@@ -103,10 +106,13 @@ export default function PsychologistEarningsPage() {
         <Info weight="duotone" className="w-5 h-5 text-humind-cobalt shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-1 text-xs text-humind-neutral-700 leading-relaxed">
           <p className="font-semibold text-humind-ink">
-            Skema Bagi Hasil Estimasi Awal ({REVENUE_SHARE_PERCENT}% Psikolog / {100 - REVENUE_SHARE_PERCENT}% Platform · OQ-10 TBD)
+            {isCounselor
+              ? `Skema Bagi Hasil Konselor Sebaya (${sharePercent}% Konselor Sebaya / ${100 - sharePercent}% Platform)`
+              : `Skema Bagi Hasil Psikolog (${sharePercent}% Psikolog / ${100 - sharePercent}% Platform)`}
           </p>
           <p>
-            Hak psikolog dihitung dari harga bersih per sesi setelah diskon bundling dan masuk ke <strong>Saldo Siap Cair</strong> setelah sesi selesai. Anda bebas mengajukan pencairan kapan saja saat saldo mencapai minimal <strong className="text-humind-ink">{formatRupiah(MIN_PAYOUT_IDR)}</strong>.
+            Hak {isCounselor ? 'konselor sebaya' : 'psikolog'} dihitung dari harga bersih per sesi setelah diskon bundling dan masuk ke <strong>Saldo Siap Cair</strong> setelah sesi selesai.
+            {!isCounselor && ' Honor psikolog merupakan penghasilan bruto sebelum pemotongan PPh 21 Tenaga Ahli (2,5% efektif sesuai PMK 168/2023).'} Anda bebas mengajukan pencairan kapan saja saat saldo mencapai minimal <strong className="text-humind-ink">{formatRupiah(MIN_PAYOUT_IDR)}</strong>.
           </p>
         </div>
       </section>
@@ -131,8 +137,8 @@ export default function PsychologistEarningsPage() {
         </div>
       )}
 
-      {/* 3 Balance Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 2 Balance Cards */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Ready to Withdraw Card (Primary Cobalt Highlight) */}
         <div className="rounded-[26px] bg-humind-cobalt text-white p-6 shadow-soft flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
@@ -162,26 +168,6 @@ export default function PsychologistEarningsPage() {
           </div>
         </div>
 
-        {/* Pending Sessions + In-Flight Requests */}
-        <div className="rounded-[26px] bg-white p-6 border border-humind-neutral-200/75 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-humind-neutral-500">
-                Menunggu Sesi & Proses
-              </p>
-              <p className="font-display text-3xl font-semibold text-humind-ink tabular-nums-clean mt-1">
-                {formatRupiah(pendingSessionsValueIdr + requestedPayoutIdr)}
-              </p>
-            </div>
-            <span className="w-10 h-10 rounded-2xl bg-humind-surface text-humind-cobalt flex items-center justify-center shrink-0">
-              <Clock weight="duotone" className="w-5 h-5" aria-hidden="true" />
-            </span>
-          </div>
-          <p className="text-[11px] text-humind-neutral-500 leading-relaxed">
-            Terjadwal: <strong className="text-humind-ink tabular-nums-clean">{formatRupiah(pendingSessionsValueIdr)}</strong> · Sedang diajukan: <strong className="text-humind-ink tabular-nums-clean">{formatRupiah(requestedPayoutIdr)}</strong>
-          </p>
-        </div>
-
         {/* Total Paid Out */}
         <div className="rounded-[26px] bg-white p-6 border border-humind-neutral-200/75 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3">
@@ -199,6 +185,14 @@ export default function PsychologistEarningsPage() {
           </div>
           <p className="text-[11px] text-humind-neutral-500">
             {payouts.filter((p) => p.status === 'paid_out').length} transaksi pencairan berhasil ditransfer
+            {requestedPayoutIdr > 0 && (
+              <>
+                {' '}· Sedang diajukan:{' '}
+                <strong className="text-humind-ink tabular-nums-clean">
+                  {formatRupiah(requestedPayoutIdr)}
+                </strong>
+              </>
+            )}
           </p>
         </div>
       </section>
@@ -209,7 +203,7 @@ export default function PsychologistEarningsPage() {
           <div className="p-4 sm:p-5 border-b border-humind-neutral-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2" role="tablist" aria-label="Tab pendapatan">
               {[
-                { id: 'ledger', label: `Rincian per Sesi (${earningLedger.length})` },
+                { id: 'ledger', label: `Rincian per Sesi (${completedLedger.length})` },
                 { id: 'payouts', label: `Riwayat Pencairan (${payouts.length})` },
               ].map((tab) => {
                 const active = activeTab === tab.id;
@@ -235,40 +229,46 @@ export default function PsychologistEarningsPage() {
 
           {activeTab === 'ledger' ? (
             <div className="divide-y divide-humind-neutral-100">
-              {earningLedger.map((row) => {
-                const statusMeta =
-                  EARNING_STATUS_META[row.earning_status] || EARNING_STATUS_META.pending;
-                return (
-                  <article
-                    key={row.session_id}
-                    className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-humind-surface/40 transition-colors"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-humind-ink">
-                          {row.client_display_name}
-                        </span>
-                        <Badge variant={statusMeta.variant} size="sm">
-                          {statusMeta.label}
-                        </Badge>
+              {completedLedger.length > 0 ? (
+                completedLedger.map((row) => {
+                  const statusMeta =
+                    EARNING_STATUS_META[row.earning_status] || EARNING_STATUS_META.available;
+                  return (
+                    <article
+                      key={row.session_id}
+                      className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-humind-surface/40 transition-colors"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-humind-ink">
+                            {row.client_display_name}
+                          </span>
+                          <Badge variant={statusMeta.variant} size="sm">
+                            {statusMeta.label}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-humind-neutral-500">
+                          {row.order_number} · {formatIndonesianDate(row.scheduled_date)} ·{' '}
+                          {METHOD_LABELS[row.counseling_method] || row.counseling_method} (Paket {row.total_sessions} sesi)
+                        </p>
                       </div>
-                      <p className="text-xs text-humind-neutral-500">
-                        {row.order_number} · {formatIndonesianDate(row.scheduled_date)} ·{' '}
-                        {METHOD_LABELS[row.counseling_method] || row.counseling_method} (Paket {row.total_sessions} sesi)
-                      </p>
-                    </div>
 
-                    <div className="sm:text-right shrink-0">
-                      <p className="text-sm font-bold text-humind-cobalt tabular-nums-clean">
-                        +{formatRupiah(row.psychologist_share_idr)}
-                      </p>
-                      <p className="text-[11px] text-humind-neutral-400 tabular-nums-clean">
-                        dari {formatRupiah(row.net_price_idr)} bersih/sesi
-                      </p>
-                    </div>
-                  </article>
-                );
-              })}
+                      <div className="sm:text-right shrink-0">
+                        <p className="text-sm font-bold text-humind-cobalt tabular-nums-clean">
+                          +{formatRupiah(row.psychologist_share_idr)}
+                        </p>
+                        <p className="text-[11px] text-humind-neutral-400 tabular-nums-clean">
+                          dari {formatRupiah(row.net_price_idr)} bersih/sesi
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })
+              ) : (
+                <div className="p-8 text-center text-xs text-humind-neutral-500">
+                  Belum ada sesi selesai yang tercatat pada rincian pendapatan.
+                </div>
+              )}
             </div>
           ) : (
             <div className="divide-y divide-humind-neutral-100">

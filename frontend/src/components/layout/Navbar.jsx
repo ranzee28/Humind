@@ -409,7 +409,7 @@ export default function Navbar() {
                   Masuk
                 </Link>
                 <Link
-                  to="/psychologists"
+                  to="/konseling"
                   className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt rounded-full"
                 >
                   <ActionPill tone="ink" size="sm">
@@ -588,7 +588,7 @@ export default function Navbar() {
                       Masuk Akun
                     </Link>
                     <Link
-                      to="/psychologists"
+                      to="/konseling"
                       onClick={() => setIsOpen(false)}
                       className="w-full block"
                     >

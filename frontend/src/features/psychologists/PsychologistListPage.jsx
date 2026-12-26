@@ -3,7 +3,6 @@ import { Link, useSearchParams, useNavigate, useLocation } from 'react-router-do
 import { AnimatePresence, motion } from 'motion/react';
 import {
   MagnifyingGlass,
-  ShieldCheck,
   Briefcase,
   CalendarBlank,
   ArrowLeft,
@@ -20,7 +19,6 @@ import {
   Question,
 } from '@phosphor-icons/react';
 import Button, { ActionPill } from '../../components/common/Button';
-import Badge from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
 import ApproachInfoModal from './ApproachInfoModal';
 import BookingPreviewModal, {
@@ -33,9 +31,12 @@ import {
   MOCK_COUNSELORS,
   ALL_PRACTITIONERS,
   COUNSELING_DURATION_MINUTES,
-  COUNSELING_MAX_DURATION_MINUTES,
   PROVIDER_TIER_PRICING,
   getTierPricing,
+  getExperienceTier,
+  getExperienceLabel,
+  getPractitionerProfilePath,
+  getTierPath,
   formatRupiah,
   getNextAvailableSlotLabel,
 } from '../../data/specialties';
@@ -44,7 +45,7 @@ const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
 const TIER_TABS = [
   { id: 'psychologist', label: 'Psikolog' },
-  { id: 'counselor', label: 'Konselor' },
+  { id: 'counselor', label: 'Konselor Sebaya' },
 ];
 
 const TOPIC_FILTER_TABS = [
@@ -74,9 +75,10 @@ function PractitionerCard({
   userPsychologistId,
 }) {
   const isCounselor = practitioner.provider_type === 'counselor';
-  const tierPricing = getTierPricing(practitioner.provider_type);
-  const badgeText = isCounselor ? 'Konselor' : 'Psikolog';
-  const profileHref = `/psychologists/${practitioner.slug || practitioner.id}`;
+  const experienceTier = getExperienceTier(practitioner);
+  const experienceLabel = getExperienceLabel(practitioner);
+  const tierPricing = getTierPricing(practitioner.provider_type, experienceTier);
+  const profileHref = getPractitionerProfilePath(practitioner);
 
   return (
     <motion.article
@@ -103,23 +105,47 @@ function PractitionerCard({
               >
                 {practitioner.full_name_with_title}
               </Link>
-              <Badge
-                variant={isCounselor ? 'success' : 'sipp'}
-                size="sm"
-                icon={ShieldCheck}
-              >
-                {badgeText}
-              </Badge>
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-humind-neutral-500 tabular-nums-clean">
-                <span className="inline-flex items-center gap-1">
-                  <Briefcase
-                    weight="fill"
-                    className="w-3.5 h-3.5 text-humind-cobalt shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span>{practitioner.years_of_experience} thn praktik</span>
-                </span>
-              </div>
+              {/* Student Topic Tags (capped at 2 with +X lainnya link to keep card heights even) */}
+              {(() => {
+                const allTopics = practitioner.specialty_slugs || [];
+                const visibleTopics = allTopics.slice(0, MAX_VISIBLE_CARD_TOPICS);
+                const hiddenTopics = allTopics.slice(MAX_VISIBLE_CARD_TOPICS);
+                const hiddenTooltip = hiddenTopics
+                  .map((slug) => SPECIALTY_MAP[slug] || slug)
+                  .join(', ');
+
+                return (
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 pt-0.5">
+                    {visibleTopics.map((slug) => (
+                      <span
+                        key={slug}
+                        className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-humind-surface text-humind-neutral-700 leading-snug"
+                      >
+                        {SPECIALTY_SHORT_MAP[slug] || slug}
+                      </span>
+                    ))}
+                    {hiddenTopics.length > 0 && (
+                      <Link
+                        to={profileHref}
+                        title={hiddenTooltip}
+                        className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-humind-primary-50 text-humind-cobalt hover:bg-humind-primary-100 transition-colors tabular-nums-clean leading-snug whitespace-nowrap"
+                      >
+                        +{hiddenTopics.length} lainnya
+                      </Link>
+                    )}
+                    {experienceLabel && (
+                      <span className="inline-flex items-center gap-1 text-xs text-humind-neutral-500 tabular-nums-clean whitespace-nowrap ml-0.5">
+                        <Briefcase
+                          weight="fill"
+                          className="w-3.5 h-3.5 text-humind-cobalt shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{experienceLabel}</span>
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -143,38 +169,6 @@ function PractitionerCard({
               {practitioner.bio_summary}
             </p>
           </div>
-
-          {/* Student Topic Tags (capped at 2 with +X lainnya link to keep card heights even) */}
-          {(() => {
-            const allTopics = practitioner.specialty_slugs || [];
-            const visibleTopics = allTopics.slice(0, MAX_VISIBLE_CARD_TOPICS);
-            const hiddenTopics = allTopics.slice(MAX_VISIBLE_CARD_TOPICS);
-            const hiddenTooltip = hiddenTopics
-              .map((slug) => SPECIALTY_MAP[slug] || slug)
-              .join(', ');
-
-            return (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {visibleTopics.map((slug) => (
-                  <span
-                    key={slug}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-humind-surface text-humind-neutral-700"
-                  >
-                    {SPECIALTY_SHORT_MAP[slug] || slug}
-                  </span>
-                ))}
-                {hiddenTopics.length > 0 && (
-                  <Link
-                    to={profileHref}
-                    title={hiddenTooltip}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-humind-primary-50 text-humind-cobalt hover:bg-humind-primary-100 transition-colors tabular-nums-clean"
-                  >
-                    +{hiddenTopics.length} lainnya
-                  </Link>
-                )}
-              </div>
-            );
-          })()}
         </div>
 
         {/* Metadata & Bottom-Aligned Actions */}
@@ -191,7 +185,7 @@ function PractitionerCard({
               </span>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-humind-surface text-humind-ink font-semibold text-[11px] tabular-nums-clean">
-              <span>Mulai {formatRupiah(tierPricing.chat.base_price_idr)}</span>
+              <span>{formatRupiah(tierPricing.chat.base_price_idr)} / sesi</span>
             </span>
           </div>
 
@@ -202,9 +196,7 @@ function PractitionerCard({
                 className="w-3.5 h-3.5 text-humind-neutral-400"
                 aria-hidden="true"
               />
-              <span>
-                {COUNSELING_DURATION_MINUTES} mnt (maks. {COUNSELING_MAX_DURATION_MINUTES})
-              </span>
+              <span>{COUNSELING_DURATION_MINUTES} menit</span>
             </span>
             <div className="flex items-center gap-1.5">
               {practitioner.methods.map((method) => {
@@ -251,7 +243,7 @@ function PractitionerCard({
   );
 }
 
-export default function PsychologistListPage() {
+export default function PsychologistListPage({ defaultTier = null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const directoryRef = useRef(null);
@@ -263,12 +255,7 @@ export default function PsychologistListPage() {
     ? initialTopic
     : 'all';
 
-  const initialTier = searchParams.get('tier');
-  const validInitialTier = TIER_TABS.some((t) => t.id === initialTier)
-    ? initialTier
-    : null;
-
-  const [selectedTier, setSelectedTier] = useState(validInitialTier);
+  const selectedTier = TIER_TABS.some((t) => t.id === defaultTier) ? defaultTier : null;
   const [selectedTopic, setSelectedTopic] = useState(validInitialTopic);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBooking, setActiveBooking] = useState(null);
@@ -281,12 +268,6 @@ export default function PsychologistListPage() {
     } else if (!paramTopic) {
       setSelectedTopic('all');
     }
-    const paramTier = searchParams.get('tier');
-    if (paramTier && TIER_TABS.some((t) => t.id === paramTier)) {
-      setSelectedTier(paramTier);
-    } else {
-      setSelectedTier(null);
-    }
   }, [searchParams]);
 
   // Resume pending booking automatically after user signs in or registers
@@ -295,17 +276,15 @@ export default function PsychologistListPage() {
     if (isAuthenticated && pendingId) {
       const matched = ALL_PRACTITIONERS.find((p) => p.id === pendingId);
       if (matched) {
-        setSelectedTier(matched.provider_type);
         setActiveBooking(matched);
       }
       navigate(location.pathname + location.search, { replace: true, state: null });
     }
   }, [isAuthenticated, location.state, location.pathname, location.search, navigate]);
 
-  const syncUrlParams = (tier, topic) => {
+  const syncTopicParam = (topic) => {
     const next = new URLSearchParams(searchParams);
-    if (tier) next.set('tier', tier);
-    else next.delete('tier');
+    next.delete('tier');
     if (topic && topic !== 'all') next.set('specialty', topic);
     else next.delete('specialty');
     setSearchParams(next, { replace: true });
@@ -316,21 +295,25 @@ export default function PsychologistListPage() {
   };
 
   const handleSelectTier = (tier, shouldScroll = false) => {
-    setSelectedTier(tier);
-    syncUrlParams(tier, selectedTopic);
+    const basePath = getTierPath(tier);
+    const next = new URLSearchParams();
+    if (selectedTopic && selectedTopic !== 'all') {
+      next.set('specialty', selectedTopic);
+    }
+    const query = next.toString();
+    navigate(query ? `${basePath}?${query}` : basePath);
     if (shouldScroll) scrollToTop();
   };
 
   const handleBackToTierSelection = () => {
-    setSelectedTier(null);
     setSearchQuery('');
-    syncUrlParams(null, selectedTopic);
+    navigate('/konseling');
     scrollToTop();
   };
 
   const handleSelectTopic = (slug) => {
     setSelectedTopic(slug);
-    syncUrlParams(selectedTier, slug);
+    syncTopicParam(slug);
   };
 
   const handleSelectBooking = (practitioner) => {
@@ -418,11 +401,11 @@ export default function PsychologistListPage() {
                       <span className="text-humind-lime">sesuai kebutuhanmu.</span>
                     </h1>
                     <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-[54ch]">
-                      Bingung mulai dari <strong>Konselor</strong> atau <strong>Psikolog</strong>? Jawab 4 pertanyaan singkat (&lt; 1 menit) untuk dapat saran langkah awal — tanpa skor dan tanpa diagnosis.
+                      Bingung mulai dari <strong>Konselor Sebaya</strong> atau <strong>Psikolog</strong>? Jawab 4 pertanyaan singkat (&lt; 1 menit) untuk dapat saran langkah awal — tanpa skor dan tanpa diagnosis.
                     </p>
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       <Link
-                        to="/psychologists/guide"
+                        to="/konseling/panduan"
                         className="group/guide inline-flex items-center gap-2 px-6 py-3 rounded-full bg-humind-lime text-humind-ink hover:bg-[#5fe2d3] active:scale-[0.98] text-sm font-semibold transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-humind-cobalt"
                       >
                         <span>Mulai Panduan 4 Pertanyaan</span>
@@ -441,12 +424,12 @@ export default function PsychologistListPage() {
                       <span className="text-humind-lime">Psikolog.</span>
                     </h1>
                     <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-[56ch]">
-                      Pilih psikolog sesuai topik yang ingin kamu bahas.
+                      Pendampingan lebih mendalam untuk mengurai pola emosi, pikiran, dan masalah yang terasa berat. Pilih sesuai topik dan pendekatan yang paling nyaman untukmu.
                     </p>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-medium text-white/90 tabular-nums-clean">
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15">
                         <Clock weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
-                        <span>{COUNSELING_DURATION_MINUTES} mnt normal (maks. {COUNSELING_MAX_DURATION_MINUTES} mnt)</span>
+                        <span>{COUNSELING_DURATION_MINUTES} menit</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15">
                         <EyeSlash weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
@@ -458,15 +441,15 @@ export default function PsychologistListPage() {
                   <>
                     <h1 className="font-display text-3xl sm:text-4xl lg:text-[48px] font-semibold tracking-[-0.015em] leading-[1.12] text-white">
                       Daftar{' '}
-                      <span className="text-humind-lime">Konselor.</span>
+                      <span className="text-humind-lime">Konselor Sebaya.</span>
                     </h1>
                     <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-[56ch]">
-                      Fokus pada bimbingan biasa, perencanaan aksi, dan <em>screening</em> awal dengan biaya ramah mahasiswa. Bukan layanan diagnosis klinis.
+                      Ruang bimbingan ringan, perencanaan aksi, dan <em>screening</em> awal dengan biaya ramah mahasiswa. Bukan layanan diagnosis — kasus lebih dalam akan diarahkan ke Psikolog.
                     </p>
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-medium text-white/90 tabular-nums-clean">
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15">
                         <Clock weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
-                        <span>{COUNSELING_DURATION_MINUTES} mnt normal (maks. {COUNSELING_MAX_DURATION_MINUTES} mnt)</span>
+                        <span>{COUNSELING_DURATION_MINUTES} menit</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15">
                         <EyeSlash weight="fill" className="w-3.5 h-3.5 text-humind-lime" aria-hidden="true" />
@@ -600,7 +583,7 @@ export default function PsychologistListPage() {
                   </div>
                 </motion.div>
 
-                {/* Tier 2: Konselor */}
+                {/* Tier 2: Konselor Sebaya */}
                 <motion.div
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -616,7 +599,7 @@ export default function PsychologistListPage() {
                           </div>
                           <div>
                             <h2 className="font-display text-2xl font-semibold text-humind-ink leading-tight">
-                              Konselor
+                              Konselor Sebaya
                             </h2>
                             <p className="text-xs font-semibold text-humind-wellness-700 mt-0.5">
                               Bimbingan &amp; Screening Awal
@@ -624,7 +607,7 @@ export default function PsychologistListPage() {
                           </div>
                         </div>
                         <span className="text-right shrink-0 tabular-nums-clean">
-                          <span className="block text-[11px] text-humind-neutral-500">Mulai dari</span>
+                          <span className="block text-[11px] text-humind-neutral-500">Per sesi</span>
                           <span className="text-sm font-bold text-humind-ink">
                             {formatRupiah(PROVIDER_TIER_PRICING.counselor.chat.base_price_idr)}
                           </span>
@@ -655,14 +638,14 @@ export default function PsychologistListPage() {
 
                     <div className="flex items-center justify-between gap-3 pt-4 border-t border-humind-neutral-100">
                       <span className="text-xs font-medium text-humind-neutral-500 tabular-nums-clean">
-                        {MOCK_COUNSELORS.length} konselor tersedia
+                        {MOCK_COUNSELORS.length} konselor sebaya tersedia
                       </span>
                       <button
                         type="button"
                         onClick={() => handleSelectTier('counselor', true)}
                         className="group/cta inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-humind-cobalt text-white hover:bg-humind-cobalt-dark active:scale-[0.98] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt"
                       >
-                        <span>Lihat Konselor</span>
+                        <span>Lihat Konselor Sebaya</span>
                         <ArrowUpRight
                           weight="bold"
                           className="w-3.5 h-3.5 transition-transform duration-200 group-hover/cta:translate-x-0.5 group-hover/cta:-translate-y-0.5"
@@ -675,7 +658,7 @@ export default function PsychologistListPage() {
               </div>
             </motion.div>
           ) : (
-            /* STEP 2: Filtered Practitioner Directory (only shown after choosing Psikolog or Konselor) */
+            /* STEP 2: Filtered Practitioner Directory (only shown after choosing Psikolog or Konselor Sebaya) */
             <motion.div
               key={`directory-step-${selectedTier}`}
               ref={directoryRef}
@@ -722,7 +705,7 @@ export default function PsychologistListPage() {
 
                   <div className="relative w-full md:w-80">
                     <label htmlFor="practitioner-search" className="sr-only">
-                      Cari {isPsychologistTier ? 'psikolog' : 'konselor'}
+                      Cari {isPsychologistTier ? 'psikolog' : 'konselor sebaya'}
                     </label>
                     <MagnifyingGlass
                       weight="bold"
@@ -732,7 +715,7 @@ export default function PsychologistListPage() {
                     <input
                       id="practitioner-search"
                       type="text"
-                      placeholder={`Cari ${isPsychologistTier ? 'psikolog, pendekatan, atau topik' : 'konselor, pendekatan, atau topik'}...`}
+                      placeholder={`Cari ${isPsychologistTier ? 'psikolog, pendekatan, atau topik' : 'konselor sebaya, pendekatan, atau topik'}...`}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full pl-11 pr-10 py-2.5 rounded-full bg-humind-surface border border-humind-neutral-200/80 text-xs sm:text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt focus:bg-white"
@@ -776,10 +759,10 @@ export default function PsychologistListPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <p className="font-medium text-humind-neutral-500 tabular-nums-clean">
-                    Menampilkan {activeList.length} {isPsychologistTier ? 'psikolog' : 'konselor'} pratinjau
+                    Menampilkan {activeList.length} {isPsychologistTier ? 'psikolog' : 'konselor sebaya'} pratinjau
                   </p>
                   <Link
-                    to="/psychologists/guide"
+                    to="/konseling/panduan"
                     className="inline-flex items-center gap-1.5 font-semibold text-humind-cobalt hover:underline"
                   >
                     <Compass weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -806,10 +789,10 @@ export default function PsychologistListPage() {
               ) : (
                 <div className="rounded-[28px] bg-humind-surface p-10 text-center space-y-4">
                   <h3 className="font-sans text-lg font-semibold text-humind-ink">
-                    Belum ada {isCounselorTier ? 'konselor' : 'psikolog'} yang cocok dengan filter ini
+                    Belum ada {isCounselorTier ? 'konselor sebaya' : 'psikolog'} yang cocok dengan filter ini
                   </h3>
                   <p className="text-sm text-humind-neutral-600 max-w-md mx-auto">
-                    Coba hapus filter bidang/topik atau pindah ke layanan {isCounselorTier ? 'Psikolog' : 'Konselor'}.
+                    Coba hapus filter bidang/topik atau pindah ke layanan {isCounselorTier ? 'Psikolog' : 'Konselor Sebaya'}.
                   </p>
                   <div className="pt-1 flex flex-wrap justify-center gap-2.5">
                     <Button
@@ -845,7 +828,7 @@ export default function PsychologistListPage() {
           />
           <p>
             <strong className="text-humind-ink">Batasan layanan &amp; etika profesi:</strong>{' '}
-            <strong>Konselor</strong> melayani bimbingan biasa dan <em>screening</em> awal tanpa diagnosis.{' '}
+            <strong>Konselor Sebaya</strong> melayani bimbingan biasa dan <em>screening</em> awal tanpa diagnosis.{' '}
             <strong>Psikolog</strong> melayani asesmen dan pendampingan psikologis sesuai bidang kompetensi dan kewenangan izin resmi yang dimiliki, namun <strong>tidak meresepkan obat</strong> (farmakoterapi adalah ranah psikiater/dokter).
           </p>
         </div>
@@ -853,6 +836,7 @@ export default function PsychologistListPage() {
 
       <ApproachInfoModal
         isOpen={isApproachInfoOpen}
+        providerType={isCounselorTier ? 'counselor' : 'psychologist'}
         onClose={() => setIsApproachInfoOpen(false)}
       />
 

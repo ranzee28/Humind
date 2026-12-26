@@ -1,12 +1,21 @@
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import MainLayout from '../components/layout/MainLayout';
 import LandingPage from '../features/landing/LandingPage';
 import { useAuth } from '../context/AuthContext';
+import {
+  findPractitionerBySlugOrId,
+  getPractitionerProfilePath,
+  getTierPath,
+} from '../data/specialties';
 
 const PsychologistListPage = lazy(() => import('../features/psychologists/PsychologistListPage'));
 const ServiceGuidePage = lazy(() => import('../features/psychologists/ServiceGuidePage'));
 const PractitionerProfilePage = lazy(() => import('../features/psychologists/PractitionerProfilePage'));
+const CheckoutSummaryPage = lazy(() => import('../features/checkout/CheckoutSummaryPage'));
+const PaymentMethodPage = lazy(() => import('../features/checkout/PaymentMethodPage'));
+const QrisPaymentPage = lazy(() => import('../features/checkout/QrisPaymentPage'));
+const Dass21Page = lazy(() => import('../features/checkout/Dass21Page'));
 const WellnessPage = lazy(() => import('../features/wellness/WellnessPage'));
 const GroundingPage = lazy(() => import('../features/wellness/GroundingPage'));
 const MySchedulesPage = lazy(() => import('../features/schedules/MySchedulesPage'));
@@ -137,6 +146,24 @@ if (allowedRoles && !allowedRoles.includes(role)) {
   return children;
 }
 
+function LegacyPsychologistsRedirect() {
+  const [searchParams] = useSearchParams();
+  const tier = searchParams.get('tier');
+  const specialty = searchParams.get('specialty');
+  const basePath =
+    tier === 'psychologist' || tier === 'counselor' ? getTierPath(tier) : '/konseling';
+  const nextParams = new URLSearchParams();
+  if (specialty) nextParams.set('specialty', specialty);
+  const query = nextParams.toString();
+  return <Navigate to={query ? `${basePath}?${query}` : basePath} replace />;
+}
+
+function LegacyPractitionerRedirect() {
+  const { practitionerId } = useParams();
+  const practitioner = findPractitionerBySlugOrId(practitionerId);
+  return <Navigate to={getPractitionerProfilePath(practitioner)} replace />;
+}
+
 export default function AppRoutes() {
   return (
     <Suspense fallback={<RouteFallback />}>
@@ -213,12 +240,88 @@ export default function AppRoutes() {
         {/* Publik & Klien Mahasiswa */}
         <Route element={<MainLayout />}>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/psychologists" element={<PsychologistListPage />} />
-          <Route path="/psychologists/guide" element={<ServiceGuidePage />} />
-          <Route path="/psychologists/:practitionerId" element={<PractitionerProfilePage />} />
-          <Route path="/wellness" element={<WellnessPage />} />
-          <Route path="/wellness/grounding" element={<GroundingPage />} />
+          <Route path="/konseling" element={<PsychologistListPage defaultTier={null} />} />
+          <Route path="/konseling/panduan" element={<ServiceGuidePage />} />
+          <Route path="/psikolog" element={<PsychologistListPage defaultTier="psychologist" />} />
+          <Route
+            path="/psikolog/:practitionerId"
+            element={<PractitionerProfilePage expectedTier="psychologist" />}
+          />
+          <Route path="/konselor" element={<PsychologistListPage defaultTier="counselor" />} />
+          <Route
+            path="/konselor/:practitionerId"
+            element={<PractitionerProfilePage expectedTier="counselor" />}
+          />
+          {/* Redirect URL lama agar tautan sebelumnya tetap berjalan */}
+          <Route path="/psychologists" element={<LegacyPsychologistsRedirect />} />
+          <Route
+            path="/psychologists/guide"
+            element={<Navigate to="/konseling/panduan" replace />}
+          />
+          <Route path="/psychologists/:practitionerId" element={<LegacyPractitionerRedirect />} />
+          <Route path="/self-care/mood-tracker" element={<WellnessPage />} />
+          <Route path="/self-care/latihan-napas" element={<GroundingPage />} />
+          <Route
+            path="/self-care"
+            element={<Navigate to="/self-care/mood-tracker" replace />}
+          />
+          <Route
+            path="/wellness"
+            element={<Navigate to="/self-care/mood-tracker" replace />}
+          />
+          <Route
+            path="/wellness/grounding"
+            element={<Navigate to="/self-care/latihan-napas" replace />}
+          />
           <Route path="/about" element={<AboutPage />} />
+          <Route
+            path="/pembayaran"
+            element={<Navigate to="/pembayaran/ringkasan" replace />}
+          />
+          <Route
+            path="/pembayaran/ringkasan"
+            element={
+              <RequireRole
+                allowedRoles={['client']}
+                notice="Masuk terlebih dahulu untuk melihat rangkuman sesi dan melanjutkan pembayaran."
+              >
+                <CheckoutSummaryPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/pembayaran/metode"
+            element={
+              <RequireRole
+                allowedRoles={['client']}
+                notice="Masuk terlebih dahulu untuk memilih metode pembayaran QRIS."
+              >
+                <PaymentMethodPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/pembayaran/qris"
+            element={
+              <RequireRole
+                allowedRoles={['client']}
+                notice="Masuk terlebih dahulu untuk menyelesaikan pembayaran QRIS."
+              >
+                <QrisPaymentPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/persiapan-sesi/:sessionId"
+            element={
+              <RequireRole
+                allowedRoles={['client']}
+                notice="Masuk terlebih dahulu untuk mengisi inventori awal pra-sesi."
+              >
+                <Dass21Page />
+              </RequireRole>
+            }
+          />
           <Route
             path="/my-schedules"
             element={

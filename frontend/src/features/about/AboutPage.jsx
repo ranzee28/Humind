@@ -10,6 +10,7 @@ import {
   Wind,
 } from '@phosphor-icons/react';
 import { ActionPill } from '../../components/common/Button';
+import AboutConversationVector from './AboutConversationVector';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -23,18 +24,18 @@ const revealProps = {
 const MISSIONS = [
   {
     number: '01',
-    title: 'Membuka akses ke psikolog berlisensi resmi',
-    desc: 'Menghubungkan mahasiswa dan dewasa muda dengan psikolog klinis berizin SIPP aktif melalui Chat, Voice Call, atau Video Call dengan tarif yang transparan.',
+    title: 'Membuka akses konseling yang jelas dan terjangkau',
+    desc: 'Menghubungkan mahasiswa dan dewasa muda dengan Konselor Sebaya (Rp59.000/sesi) maupun Psikolog berizin resmi (Rp179.000–Rp249.000/sesi) — bebas pilih Chat, Voice, atau Video Call dengan tarif yang sama.',
   },
   {
     number: '02',
     title: 'Menjaga privasi tanpa stigma',
-    desc: 'Menyediakan opsi Mode Curhat Anonim agar siapa pun dapat bercerita dengan aman, bebas dari rasa cemas identitasnya diketahui lingkungan kampus.',
+    desc: 'Menyediakan Mode Curhat Anonim dengan nama samaran agar siapa pun bisa bercerita dengan aman, bebas dari rasa cemas identitasnya diketahui lingkungan kampus.',
   },
   {
     number: '03',
-    title: 'Menghadirkan langkah awal mandiri yang gratis',
-    desc: 'Menyediakan panduan Box Breathing 60 detik dan Daily Mood Tracker yang bisa diakses kapan saja tanpa syarat login maupun biaya.',
+    title: 'Menghadirkan fitur self-care gratis setiap hari',
+    desc: 'Menyediakan Latihan Napas (Box Breathing, 4–7–8, dan Napas Lega) serta Daily Mood Tracker yang bisa langsung digunakan kapan saja tanpa biaya maupun syarat memesan sesi.',
   },
 ];
 
@@ -49,13 +50,13 @@ const CORE_VALUES = [
     number: '02',
     icon: ShieldCheck,
     title: 'Etika & Kerahasiaan',
-    desc: 'Pendampingan berjalan berdasarkan Kode Etik Psikologi Indonesia, persetujuan Informed Consent, dan perlindungan data pribadi.',
+    desc: 'Pendampingan berjalan berdasarkan etika profesi yang berlaku, persetujuan Informed Consent, dan perlindungan data pribadi — termasuk hasil DASS-21 yang hanya dibaca oleh psikologmu.',
   },
   {
     number: '03',
     icon: Sparkle,
     title: 'Sederhana & Transparan',
-    desc: 'Tidak ada istilah klinis yang membingungkan, tidak ada biaya tersembunyi, dan seluruh alur dirancang ramah bagi yang baru pertama kali mencoba konseling.',
+    desc: 'Tidak ada istilah rumit yang membingungkan, tidak ada biaya tersembunyi, dan seluruh alur dirancang ramah bagi yang baru pertama kali mencoba konseling.',
   },
 ];
 
@@ -83,7 +84,7 @@ export default function AboutPage() {
                   <span className="text-humind-lime">Humind.</span>
                 </h1>
                 <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-[50ch]">
-                  Lahir dari dua kata sederhana: Human dan Mind. Kami membangun tempat yang hangat agar pikiranmu bisa beristirahat dan didengar tanpa harus menunggu semuanya terasa terlalu berat.
+                  Lahir dari dua kata sederhana: Human dan Mind. Kami membangun ruang aman yang hangat agar pikiranmu bisa beristirahat dan didengar tanpa harus menunggu semuanya terasa terlalu berat.
                 </p>
               </div>
             </div>
@@ -117,12 +118,8 @@ export default function AboutPage() {
           className="max-w-[1200px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center"
         >
           <div className="lg:col-span-6 p-2 rounded-[30px] bg-humind-surface ring-1 ring-humind-ink/[0.06] shadow-soft">
-            <div className="overflow-hidden rounded-[22px] aspect-[4/3] bg-humind-neutral-100">
-              <img
-                src="/hero-photo.jpg"
-                alt="Mahasiswa Indonesia duduk tenang menggunakan ponsel dari ruang yang nyaman"
-                className="w-full h-full object-cover object-center"
-              />
+            <div className="overflow-hidden rounded-[22px] bg-white border border-humind-neutral-100">
+              <AboutConversationVector />
             </div>
           </div>
 
@@ -134,7 +131,7 @@ export default function AboutPage() {
               Meminta bantuan seharusnya terasa ringan, bukan menakutkan.
             </h2>
             <p className="text-sm sm:text-base text-humind-neutral-600 leading-relaxed max-w-[54ch]">
-              Banyak mahasiswa dan dewasa muda memendam burnout, insomnia, hingga kecemasan masa depan karena ragu soal privasi, takut dianggap lemah, atau bingung harus mulai dari mana. Humind hadir menjembatani kepraktisan telekonseling dengan kehangatan ruang aman yang manusiawi.
+              Banyak mahasiswa dan dewasa muda memendam rasa lelah, overthinking, hingga bingung arah masa depan karena ragu soal privasi, biaya, atau tidak tahu harus mulai dari mana. Humind hadir lewat pilihan Konselor Sebaya dan Psikolog yang hangat, jelas biayanya, dan mudah dijangkau.
             </p>
             <div className="pt-2 flex flex-wrap gap-6 border-t border-humind-neutral-100 text-xs text-humind-neutral-600">
               <div>
@@ -257,13 +254,13 @@ export default function AboutPage() {
                 Siap memulai percakapan dengan tenang?
               </p>
               <p className="text-sm text-humind-neutral-500">
-                Kenali psikolog berizin SIPP kami atau coba latihan napas gratis terlebih dahulu.
+                Pilih Konselor Sebaya atau Psikolog yang cocok untukmu, atau coba latihan napas gratis terlebih dahulu.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <Link
-                to="/psychologists"
+                to="/konseling"
                 className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt rounded-full"
               >
                 <ActionPill tone="ink" size="md" icon={ArrowUpRight}>
@@ -271,7 +268,7 @@ export default function AboutPage() {
                 </ActionPill>
               </Link>
               <Link
-                to="/wellness/grounding"
+                to="/self-care/latihan-napas"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold text-humind-ink bg-humind-surface hover:bg-humind-primary-50 hover:text-humind-cobalt transition-colors"
               >
                 <Wind weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />

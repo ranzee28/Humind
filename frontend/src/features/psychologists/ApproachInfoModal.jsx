@@ -1,11 +1,20 @@
 import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, Question } from '@phosphor-icons/react';
-import { PSYCHOLOGY_APPROACHES } from '../../data/specialties';
+import {
+  PSYCHOLOGY_APPROACHES,
+  COUNSELOR_APPROACHES,
+} from '../../data/specialties';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
-export default function ApproachInfoModal({ isOpen, onClose }) {
+export default function ApproachInfoModal({
+  isOpen,
+  onClose,
+  providerType = 'psychologist',
+}) {
+  const isCounselor = providerType === 'counselor';
+  const approaches = isCounselor ? COUNSELOR_APPROACHES : PSYCHOLOGY_APPROACHES;
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e) => {
@@ -60,15 +69,19 @@ export default function ApproachInfoModal({ isOpen, onClose }) {
               id="approach-info-title"
               className="font-display text-xl sm:text-2xl font-bold text-humind-ink leading-snug"
             >
-              Mengenal 8 Pendekatan Konseling
+              {isCounselor
+                ? 'Mengenal 4 Pendekatan Konselor Sebaya'
+                : 'Mengenal 8 Pendekatan Psikolog'}
             </h2>
             <p className="text-xs sm:text-sm text-humind-neutral-600 leading-relaxed">
-              Pendekatan adalah cara atau gaya praktisi mendampingimu saat ngobrol. Tidak ada yang paling benar — semuanya baik, tinggal disesuaikan dengan kenyamananmu.
+              {isCounselor
+                ? 'Pendekatan konselor sebaya bersifat ringan dan praktis untuk membantumu menyusun langkah awal. Tidak ada yang paling benar — tinggal sesuaikan dengan kenyamananmu.'
+                : 'Pendekatan adalah cara atau gaya praktisi mendampingimu saat ngobrol. Tidak ada yang paling benar — semuanya baik, tinggal disesuaikan dengan kenyamananmu.'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1">
-            {PSYCHOLOGY_APPROACHES.map((item) => (
+            {approaches.map((item) => (
               <div
                 key={item.slug}
                 className="rounded-2xl border border-humind-neutral-100 bg-humind-surface/50 p-4 space-y-2"

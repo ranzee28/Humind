@@ -20,10 +20,6 @@ import {
   ShieldCheck,
   Shuffle,
   Smiley,
-  SmileyBlank,
-  SmileyMeh,
-  SmileySad,
-  SmileyWink,
   Trash,
   UserCircle,
   WarningCircle,
@@ -31,6 +27,7 @@ import {
 } from '@phosphor-icons/react';
 import Button, { ActionPill } from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
+import MoodFaceSvg, { MOOD_PALETTE } from '../wellness/MoodFaceSvg';
 import {
   useAuth,
   CALM_ALIAS_SUGGESTIONS,
@@ -65,14 +62,6 @@ const TABS = [
   { id: 'payments', label: 'Riwayat Pembayaran', icon: Receipt },
   { id: 'mood', label: 'Mood Tracker Akun', icon: Smiley },
 ];
-
-const MOOD_ICONS = {
-  1: SmileySad,
-  2: SmileyMeh,
-  3: SmileyBlank,
-  4: Smiley,
-  5: SmileyWink,
-};
 
 const ORDER_STATUS_META = {
   pending_payment: { label: 'Menunggu Bayar', variant: 'warning' },
@@ -1022,7 +1011,7 @@ function PaymentsHistoryTab({ orders }) {
             </div>
             {orders.length === 0 ? (
               <div className="pt-1">
-                <Link to="/psychologists">
+                <Link to="/psikolog">
                   <ActionPill tone="ink" size="md">
                     Pilih Psikolog
                   </ActionPill>
@@ -1090,16 +1079,23 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
           </p>
         </div>
 
-        <div className="rounded-[24px] bg-humind-surface p-5 space-y-1">
-          <p className="text-xs font-medium text-humind-neutral-500">Rata-rata Suasana Hati</p>
-          <p className="font-display text-2xl font-semibold text-humind-cobalt tabular-nums-clean">
-            {stats.total > 0 ? `${stats.averageScore} / 5` : '-'}
-          </p>
-          <p className="text-[11px] text-humind-neutral-500">
-            {stats.total > 0
-              ? `Cenderung ${MOOD_SHORT_LABELS[Math.round(stats.averageScore)] || 'Netral'}`
-              : 'Belum ada data check-in'}
-          </p>
+        <div className="rounded-[24px] bg-humind-surface p-5 flex items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <p className="text-xs font-medium text-humind-neutral-500">Rata-rata Suasana Hati</p>
+            <p className="font-display text-2xl font-semibold text-humind-cobalt tabular-nums-clean">
+              {stats.total > 0 ? `${stats.averageScore} / 5` : '-'}
+            </p>
+            <p className="text-[11px] text-humind-neutral-500">
+              {stats.total > 0
+                ? `Cenderung ${MOOD_SHORT_LABELS[Math.round(stats.averageScore)] || 'Netral'}`
+                : 'Belum ada data check-in'}
+            </p>
+          </div>
+          {stats.total > 0 && (
+            <div className="shrink-0">
+              <MoodFaceSvg level={Math.round(stats.averageScore)} size={46} />
+            </div>
+          )}
         </div>
 
         <div className="rounded-[24px] bg-humind-surface p-5 space-y-2">
@@ -1131,18 +1127,21 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
               </h3>
               <div className="space-y-2.5">
                 {stats.distribution.map((row) => {
-                  const Icon = MOOD_ICONS[row.score] || SmileyBlank;
                   const pct = Math.round((row.count / maxDistCount) * 100);
+                  const barColor = (MOOD_PALETTE[row.score] || MOOD_PALETTE[3]).color;
                   return (
                     <div key={row.score} className="flex items-center gap-3 text-xs">
-                      <span className="w-24 shrink-0 inline-flex items-center gap-1.5 font-medium text-humind-neutral-700">
-                        <Icon weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
+                      <span className="w-24 shrink-0 inline-flex items-center gap-2 font-medium text-humind-neutral-700">
+                        <MoodFaceSvg level={row.score} size={22} />
                         <span>{MOOD_SHORT_LABELS[row.score]}</span>
                       </span>
                       <div className="flex-1 h-2.5 rounded-full bg-humind-surface overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-humind-cobalt transition-all duration-300"
-                          style={{ width: `${row.count > 0 ? Math.max(8, pct) : 0}%` }}
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${row.count > 0 ? Math.max(8, pct) : 0}%`,
+                            backgroundColor: barColor,
+                          }}
                         />
                       </div>
                       <span className="w-8 text-right font-semibold text-humind-ink tabular-nums-clean">
@@ -1184,7 +1183,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
 
               <div className="pt-4">
                 <Link
-                  to="/wellness"
+                  to="/self-care/mood-tracker"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-humind-cobalt hover:text-humind-ink transition-colors"
                 >
                   <span>Tambah check-in baru</span>
@@ -1207,7 +1206,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
               </h3>
             </div>
             <div className="flex items-center gap-3">
-              <Link to="/wellness">
+              <Link to="/self-care/mood-tracker">
                 <Button variant="primary" size="sm">
                   Check-In Baru
                 </Button>
@@ -1229,7 +1228,7 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
             <div className="divide-y divide-humind-neutral-100">
               {logs.map((entry) => {
                 const score = entry.mood_score ?? entry.value ?? 3;
-                const Icon = MOOD_ICONS[score] || SmileyBlank;
+                const pal = MOOD_PALETTE[score] || MOOD_PALETTE[3];
                 const tags = entry.trigger_tags || entry.tags || [];
                 const noteText = entry.notes || entry.note || '';
                 const completedHabits = [
@@ -1240,14 +1239,26 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
 
                 return (
                   <div key={entry.id} className="py-4 first:pt-1 last:pb-1 flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-humind-surface text-humind-cobalt flex items-center justify-center shrink-0">
-                      <Icon weight="fill" className="w-5 h-5" aria-hidden="true" />
+                    <div className="shrink-0 mt-0.5">
+                      <MoodFaceSvg level={score} size={38} />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-humind-ink">
-                          Skala {score} · {entry.label}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-humind-ink">
+                            {entry.label}
+                          </span>
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold tabular-nums-clean border"
+                            style={{
+                              backgroundColor: pal.tintBg,
+                              borderColor: pal.tintBorder,
+                              color: pal.textAccent,
+                            }}
+                          >
+                            Skala {score}
+                          </span>
+                        </div>
                         <span className="inline-flex items-center gap-1 text-[11px] text-humind-neutral-400 tabular-nums-clean">
                           <Clock weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{formatMoodDateTime(entry.logged_at)}</span>
@@ -1405,7 +1416,7 @@ export default function ClientAccountPage() {
               <span>Jadwal Saya</span>
             </Link>
             <Link
-              to="/wellness"
+              to="/self-care/mood-tracker"
               className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-lime rounded-full"
             >
               <ActionPill tone="white" size="md">

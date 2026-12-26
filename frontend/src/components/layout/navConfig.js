@@ -17,15 +17,15 @@ export const NAV_SECTIONS = [
     promo: {
       icon: ChatCircleText,
       title: 'Temukan ruang konseling yang pas untukmu',
-      desc: 'Terhubung dengan psikolog klinis berizin SIPP melalui chat, suara, atau video.',
+      desc: 'Pilih Konselor Sebaya atau Psikolog lewat chat, suara, atau video dengan tarif sama.',
       tag: 'Ruang Aman Konseling',
     },
     menuTitle: 'Pilihan Layanan',
     items: [
       {
         title: 'Sesi Konseling',
-        desc: 'Sesi 50 menit bersama psikolog klinis terverifikasi HIMPSI.',
-        to: '/psychologists',
+        desc: 'Sesi 50 menit bersama Konselor Sebaya atau Psikolog sesuai kebutuhanmu.',
+        to: '/konseling',
         icon: UserCheck,
       },
     ],
@@ -44,15 +44,15 @@ export const NAV_SECTIONS = [
     menuTitle: 'Alat Relaksasi Mandiri',
     items: [
       {
-        title: 'Latihan Napas 60 Detik',
-        desc: 'Panduan Box Breathing (4-4-4) untuk meredakan panik dan overthinking.',
-        to: '/wellness/grounding',
+        title: 'Latihan Napas',
+        desc: 'Panduan Box Breathing, 4–7–8, dan Napas Lega untuk menenangkan pikiran.',
+        to: '/self-care/latihan-napas',
         icon: Wind,
       },
       {
         title: 'Daily Mood Tracker',
         desc: 'Catat suasana hati harian dan pemicu stres kuliahmu.',
-        to: '/wellness',
+        to: '/self-care/mood-tracker',
         icon: Smiley,
       },
     ],
@@ -66,8 +66,8 @@ export const NAV_SECTIONS = [
     promo: {
       icon: ShieldCheck,
       title: 'Transparansi etika dan privasi penuh',
-      desc: 'Setiap sesi dilindungi kode etik psikologi Indonesia dan opsi nama samaran.',
-      tag: 'Standar HIMPSI',
+      desc: 'Setiap sesi menjaga kerahasiaan sesuai etika profesi dan mendukung opsi nama samaran.',
+      tag: 'Privasi Terjaga',
     },
     menuTitle: 'Mengenal Humind',
     items: [
@@ -78,8 +78,8 @@ export const NAV_SECTIONS = [
         icon: Heart,
       },
       {
-        title: 'Gabung Mitra Psikolog',
-        desc: 'Kolaborasi praktik bagi psikolog klinis berlisensi SIPP.',
+        title: 'Gabung Sebagai Mitra',
+        desc: 'Kolaborasi praktik bagi Psikolog dan Konselor Sebaya.',
         badge: 'Segera',
         icon: UserPlus,
       },

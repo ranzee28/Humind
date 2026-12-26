@@ -39,6 +39,9 @@ import {
   MOCK_COUNSELORS,
   SPECIALTIES,
   getTierPricing,
+  getExperienceTier,
+  getTierPath,
+  getPractitionerProfilePath,
   formatRupiah,
   getNextAvailableSlotLabel,
 } from '../../data/specialties';
@@ -368,10 +371,11 @@ export default function ServiceGuidePage() {
   };
 
   const goToDirectory = (tier, specialtySlug = null) => {
+    const basePath = getTierPath(tier);
     const params = new URLSearchParams();
-    if (tier) params.set('tier', tier);
     if (specialtySlug) params.set('specialty', specialtySlug);
-    navigate(`/psychologists?${params.toString()}`);
+    const query = params.toString();
+    navigate(query ? `${basePath}?${query}` : basePath);
   };
 
   // Matching practitioners preview for the result screen
@@ -393,7 +397,7 @@ export default function ServiceGuidePage() {
         <div className="max-w-[1040px] mx-auto rounded-[28px] bg-humind-cobalt text-white px-6 py-6 sm:px-9 sm:py-7 shadow-hero">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <Link
-              to="/psychologists"
+              to="/konseling"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 hover:text-white transition-colors self-start"
             >
               <ArrowLeft weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -574,7 +578,7 @@ export default function ServiceGuidePage() {
                       </button>
                     ) : (
                       <Link
-                        to="/psychologists"
+                        to="/konseling"
                         className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold text-humind-neutral-500 hover:text-humind-ink hover:bg-humind-surface transition-colors"
                       >
                         <span>Lewati, pilih sendiri</span>
@@ -656,7 +660,7 @@ export default function ServiceGuidePage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-humind-neutral-100">
-                  <Link to="/wellness/grounding">
+                  <Link to="/self-care/latihan-napas">
                     <Button variant="primary" size="md" iconLeft={Wind}>
                       Buka Latihan Napas 60 Detik
                     </Button>
@@ -720,7 +724,7 @@ export default function ServiceGuidePage() {
                       <h1 className="font-display text-2xl sm:text-3xl font-semibold text-humind-ink leading-snug">
                         {result.recommendedTier === 'psychologist'
                           ? 'Sesi bersama Psikolog paling sesuai untukmu.'
-                          : 'Kamu bisa mulai bersama Konselor.'}
+                          : 'Kamu bisa mulai bersama Konselor Sebaya.'}
                       </h1>
                     </div>
                   </div>
@@ -730,7 +734,7 @@ export default function ServiceGuidePage() {
                       ? 'Berdasarkan jawabanmu, pendampingan langsung bersama Psikolog akan jauh lebih aman, menyeluruh, dan tepat sasaran untuk kondisimu saat ini.'
                       : result.outcome === 'psychologist'
                       ? 'Karena apa yang kamu rasakan sudah cukup memengaruhi keseharianmu, bercerita dengan Psikolog akan membantumu mengurainya secara lebih mendalam dan terarah.'
-                      : 'Dari jawabanmu, kamu sedang membutuhkan ruang bicara yang aman untuk menata pikiran, screening awal, dan menyusun langkah praktis tanpa terasa terburu-buru. Jika saat sesi nanti terasa butuh pendampingan lebih mendalam, konselor akan membantumu beralih ke Psikolog.'}
+                      : 'Dari jawabanmu, kamu sedang membutuhkan ruang bicara yang aman untuk menata pikiran, screening awal, dan menyusun langkah praktis tanpa terasa terburu-buru. Jika saat sesi nanti terasa butuh pendampingan lebih mendalam, konselor sebaya akan membantumu beralih ke Psikolog.'}
                   </p>
 
                   {/* Personalized Reasons Recap (shows WHY this matches their answers) */}
@@ -799,7 +803,7 @@ export default function ServiceGuidePage() {
                     >
                       {result.recommendedTier === 'psychologist'
                         ? 'Lihat Daftar Psikolog'
-                        : 'Lihat Daftar Konselor'}
+                        : 'Lihat Daftar Konselor Sebaya'}
                     </Button>
                     <Button
                       variant="outline"
@@ -814,7 +818,7 @@ export default function ServiceGuidePage() {
                       }
                     >
                       {result.recommendedTier === 'psychologist'
-                        ? 'Bandingkan dengan Konselor'
+                        ? 'Bandingkan dengan Konselor Sebaya'
                         : 'Lihat Psikolog Juga'}
                     </Button>
                     <button
@@ -838,7 +842,7 @@ export default function ServiceGuidePage() {
                         Contoh{' '}
                         {result.recommendedTier === 'psychologist'
                           ? 'Psikolog'
-                          : 'Konselor'}{' '}
+                          : 'Konselor Sebaya'}{' '}
                         yang cocok untukmu
                       </h2>
                       {result.specialtySlug && (
@@ -865,14 +869,15 @@ export default function ServiceGuidePage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {suggestedPractitioners.map((person) => {
                       const isCsl = person.provider_type === 'counselor';
-                      const tierPrice = getTierPricing(person.provider_type).chat.base_price_idr;
+                      const tierPrice = getTierPricing(
+                        person.provider_type,
+                        getExperienceTier(person)
+                      ).chat.base_price_idr;
                       return (
                         <button
                           key={person.id}
                           type="button"
-                          onClick={() =>
-                            navigate(`/psychologists/${person.slug || person.id}`)
-                          }
+                          onClick={() => navigate(getPractitionerProfilePath(person))}
                           className="group text-left p-2 rounded-[26px] bg-humind-surface ring-1 ring-humind-ink/[0.06] hover:ring-humind-cobalt/30 hover:shadow-soft-hover hover:-translate-y-0.5 transition-all duration-300 ease-humind"
                         >
                           <div className="bg-white rounded-[18px] p-5 space-y-3 h-full flex flex-col justify-between">
@@ -902,7 +907,7 @@ export default function ServiceGuidePage() {
                                   size="sm"
                                   icon={ShieldCheck}
                                 >
-                                  {isCsl ? 'Konselor' : 'Psikolog'}
+                                  {isCsl ? 'Konselor Sebaya' : 'Psikolog'}
                                 </Badge>
                               </div>
                             </div>
@@ -917,7 +922,7 @@ export default function ServiceGuidePage() {
                                 <span>{getNextAvailableSlotLabel(person.id)}</span>
                               </span>
                               <span className="font-bold text-humind-ink tabular-nums-clean">
-                                Mulai {formatRupiah(tierPrice)}
+                                {formatRupiah(tierPrice)} / sesi
                               </span>
                             </div>
                           </div>

@@ -259,7 +259,7 @@ export function EmergencyModal({ isOpen, onClose }) {
                   Merasa sesak atau cemas berat sekarang?
                 </span>
                 <Link
-                  to="/wellness/grounding"
+                  to="/self-care/latihan-napas"
                   onClick={onClose}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-humind-cobalt hover:text-humind-ink transition-colors whitespace-nowrap group"
                 >

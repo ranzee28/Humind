@@ -1,16 +1,24 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import {
+  getSavedPractitionerAvatar,
+  savePractitionerAvatar,
+} from '../../../utils/practitionerAvatars';
+import {
+  ALL_PRACTITIONERS,
   MOCK_PSYCHOLOGISTS,
   MOCK_PSYCHOLOGIST_SCHEDULES,
+  MOCK_COUNSELOR_SCHEDULES,
   COUNSELING_DURATION_MINUTES,
   SLOT_BUFFER_MINUTES,
-  calculatePackagePrice,
+  getExperienceTier,
+  calculateTierPackagePrice,
 } from '../../../data/specialties';
 
 const STORAGE_PREFIX = 'humind_psychologist_portal_v3_';
 
-export const REVENUE_SHARE_PERCENT = 80; // Usulan awal OQ-10 (TBD)
+export const REVENUE_SHARE_PERCENT = 70; // Bagi hasil seragam 70% Mitra / 30% Platform
+export const COUNSELOR_REVENUE_SHARE_PERCENT = 70;
 export const MIN_PAYOUT_IDR = 100000;
 
 const SIPP_EXPIRY_BY_PSYCHOLOGIST = {
@@ -346,7 +354,22 @@ function buildSeedSessions(psychologistId) {
   ];
 }
 
-function buildSeedAdminRequests(psychologistId, sippNumber) {
+function buildSeedAdminRequests(psychologistId, sippNumber, isCounselorProfile = false) {
+  if (isCounselorProfile) {
+    return [
+      {
+        id: `req-${psychologistId}-01`,
+        ticket_number: 'ADM-202612-004',
+        topic: 'general',
+        topic_label: 'Aktivasi Akun',
+        subject: 'Aktivasi awal akun Konselor Sebaya',
+        message: 'Profil Konselor Sebaya telah ditinjau dan diaktifkan oleh tim admin Humind.',
+        status: 'resolved',
+        admin_note: 'Akun Konselor Sebaya aktif dan siap menerima jadwal sesi.',
+        created_at: '2026-12-02T09:15:00+07:00',
+      },
+    ];
+  }
   return [
     {
       id: `req-${psychologistId}-01`,
@@ -372,13 +395,21 @@ function buildSeedPayoutAccount(profile) {
   };
 }
 
-function buildSeedPayouts(psychologistId, account) {
+function computeSeedPaidAmount(profile) {
+  const providerType = profile?.provider_type || 'psychologist';
+  const expTier = getExperienceTier(profile);
+  const pkg = calculateTierPackagePrice(providerType, 'chat', 4, expTier);
+  return Math.round((pkg.price_per_session_idr * REVENUE_SHARE_PERCENT) / 100);
+}
+
+function buildSeedPayouts(psychologistId, account, profile = null) {
   const prevPaidSessionId = `ses-${psychologistId}-02-prev`;
+  const seedAmount = computeSeedPaidAmount(profile);
   return [
     {
       id: `pay-${psychologistId}-001`,
       payout_number: 'PAY-202612-001',
-      amount_idr: 32000,
+      amount_idr: seedAmount,
       bank_name: account.bank_name,
       account_number: account.account_number,
       account_holder_name: account.account_holder_name,
@@ -394,36 +425,53 @@ function buildSeedPayouts(psychologistId, account) {
 
 function createInitialPortalData(psychologistId) {
   const baseProfile =
-    MOCK_PSYCHOLOGISTS.find((p) => p.id === psychologistId) || MOCK_PSYCHOLOGISTS[0];
+    ALL_PRACTITIONERS.find((p) => p.id === psychologistId) || MOCK_PSYCHOLOGISTS[0];
+  const isCounselorProfile = baseProfile.provider_type === 'counselor';
 
-  const baseSchedules = MOCK_PSYCHOLOGIST_SCHEDULES.filter(
-    (s) => s.psychologist_id === baseProfile.id
-  ).map((s) => ({ ...s }));
+  const scheduleSource = isCounselorProfile
+    ? MOCK_COUNSELOR_SCHEDULES
+    : MOCK_PSYCHOLOGIST_SCHEDULES;
+  const baseSchedules = scheduleSource
+    .filter((s) => s.psychologist_id === baseProfile.id)
+    .map((s) => ({ ...s }));
 
   const payoutAccount = buildSeedPayoutAccount(baseProfile);
+  const licenseLabel = isCounselorProfile
+    ? ''
+    : baseProfile.sipp_number ||
+      (Array.isArray(baseProfile.license_display) && baseProfile.license_display[0]
+        ? `${baseProfile.license_display[0].label}: ${baseProfile.license_display[0].number}`
+        : 'Psikolog Humind');
 
   return {
     profile: {
       id: baseProfile.id,
+      provider_type: baseProfile.provider_type || 'psychologist',
       full_name_with_title: baseProfile.full_name_with_title,
-      clinical_role: baseProfile.clinical_role,
-      sipp_number: baseProfile.sipp_number,
-      sipp_expires_at: SIPP_EXPIRY_BY_PSYCHOLOGIST[baseProfile.id] || '2027-12-31',
+      clinical_role: baseProfile.clinical_role || (isCounselorProfile ? 'Konselor Sebaya' : 'Psikolog'),
+      sipp_number: licenseLabel,
+      sipp_expires_at: isCounselorProfile
+        ? null
+        : SIPP_EXPIRY_BY_PSYCHOLOGIST[baseProfile.id] || '2027-12-31',
       verification_status: 'verified',
       approach: baseProfile.approach,
-      languages: baseProfile.languages,
+      approach_slugs: baseProfile.approach_slugs ? [...baseProfile.approach_slugs] : undefined,
+      approach_custom: baseProfile.approach_custom || '',
       bio_summary: baseProfile.bio_summary,
-      avatar_url: baseProfile.avatar_url,
+      avatar_url: getSavedPractitionerAvatar(baseProfile.id, baseProfile.avatar_url || ''),
+      initials: baseProfile.initials || '',
+      avatar_tone: baseProfile.avatar_tone || '',
       years_of_experience: baseProfile.years_of_experience,
+      experience_range: baseProfile.experience_range || null,
       is_active: baseProfile.is_active,
       specialty_slugs: [...baseProfile.specialty_slugs],
       supported_methods: [...baseProfile.methods],
     },
     schedules: baseSchedules,
     sessions: buildSeedSessions(baseProfile.id),
-    adminRequests: buildSeedAdminRequests(baseProfile.id, baseProfile.sipp_number),
+    adminRequests: buildSeedAdminRequests(baseProfile.id, licenseLabel, isCounselorProfile),
     payoutAccount,
-    payouts: buildSeedPayouts(baseProfile.id, payoutAccount),
+    payouts: buildSeedPayouts(baseProfile.id, payoutAccount, baseProfile),
   };
 }
 
@@ -457,10 +505,139 @@ function validateBufferConstraint(existingSlots, dayOfWeek, startTime, excludeId
   return '';
 }
 
+const CLIENT_SESSIONS_PREFIX = 'humind_client_sessions_v1_user_';
+
+function mergeClientBookedSessions(portalData, psychologistId) {
+  if (typeof window === 'undefined' || !portalData) return portalData;
+  try {
+    const existingIds = new Set((portalData.sessions || []).map((s) => s.id));
+    const existingOrders = new Set((portalData.sessions || []).map((s) => s.order_number));
+    const imported = [];
+
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith(CLIENT_SESSIONS_PREFIX)) continue;
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) continue;
+
+      list.forEach((clientSes) => {
+        if (!clientSes || String(clientSes.id || '').startsWith('ses-demo-')) return;
+        if (clientSes.practitioner?.id !== psychologistId) return;
+        if (existingIds.has(clientSes.id) || existingOrders.has(clientSes.order_number)) return;
+
+        existingIds.add(clientSes.id);
+        existingOrders.add(clientSes.order_number);
+        imported.push({
+          id: clientSes.id,
+          order_number: clientSes.order_number,
+          psychologist_id: psychologistId,
+          session_number: clientSes.session_number || 1,
+          total_sessions: clientSes.total_sessions || 1,
+          counseling_method: clientSes.counseling_method || 'chat',
+          scheduled_date: clientSes.scheduled_date,
+          start_time: clientSes.start_time || '10:00',
+          end_time: clientSes.end_time || '10:50',
+          identity_mode: clientSes.identity_mode || 'anonymous',
+          client_display_name: clientSes.client_display_name || 'Kawan Biru',
+          informed_consent_accepted_at: new Date().toISOString(),
+          session_status: clientSes.session_status || 'scheduled',
+          webrtc_room_id: `room_counseling_${clientSes.id}`,
+          is_crisis_alert: false,
+          summary: clientSes.session_summary || null,
+          private_clinical_note: {
+            observation: '',
+            clinical_hypothesis: '',
+            risk_level: 'low',
+            next_session_focus: '',
+            updated_at: null,
+          },
+          messages: [
+            {
+              id: `msg-sys-${clientSes.id}`,
+              sender_role: 'system',
+              body: 'Sesi baru dari reservasi klien siap digunakan. Hasil DASS-21 (jika sudah diisi) tersedia pada tab DASS-21.',
+              sent_at: new Date().toISOString(),
+            },
+          ],
+        });
+      });
+    }
+
+    if (imported.length === 0) return portalData;
+    return {
+      ...portalData,
+      sessions: [...imported, ...(portalData.sessions || [])],
+    };
+  } catch {
+    return portalData;
+  }
+}
+
+function normalizeCounselorPortalData(portalData, psychologistId) {
+  if (!portalData || !portalData.profile) return portalData;
+  const baseProfile = ALL_PRACTITIONERS.find((p) => p.id === psychologistId);
+  const isCounselorProfile =
+    portalData.profile.provider_type === 'counselor' ||
+    baseProfile?.provider_type === 'counselor';
+
+  const expectedSeedAmount = computeSeedPaidAmount(baseProfile || portalData.profile);
+  const syncedPayouts = Array.isArray(portalData.payouts)
+    ? portalData.payouts.map((pay) =>
+        pay.id === `pay-${psychologistId}-001` &&
+        (pay.amount_idr === 32000 || pay.amount_idr === 33600)
+          ? { ...pay, amount_idr: expectedSeedAmount }
+          : pay
+      )
+    : portalData.payouts;
+
+  if (!isCounselorProfile) {
+    return {
+      ...portalData,
+      payouts: syncedPayouts,
+    };
+  }
+
+  const cleanedName = String(portalData.profile.full_name_with_title || '').replace(
+    /,\s*Kons\.?$/i,
+    ''
+  );
+  const cleanedRequests = Array.isArray(portalData.adminRequests)
+    ? portalData.adminRequests.map((req) =>
+        typeof req.subject === 'string' && req.subject.includes('KON:')
+          ? {
+              ...req,
+              topic: 'general',
+              topic_label: 'Aktivasi Akun',
+              subject: 'Aktivasi awal akun Konselor Sebaya',
+              message:
+                'Profil Konselor Sebaya telah ditinjau dan diaktifkan oleh tim admin Humind.',
+              admin_note: 'Akun Konselor Sebaya aktif dan siap menerima jadwal sesi.',
+            }
+          : req
+      )
+    : portalData.adminRequests;
+
+  return {
+    ...portalData,
+    profile: {
+      ...portalData.profile,
+      provider_type: 'counselor',
+      full_name_with_title: cleanedName || baseProfile?.full_name_with_title || '',
+      clinical_role: 'Konselor Sebaya',
+      sipp_number: '',
+      sipp_expires_at: null,
+    },
+    adminRequests: cleanedRequests,
+    payouts: syncedPayouts,
+  };
+}
+
 const PsychologistPortalContext = createContext(null);
 
 export function PsychologistPortalProvider({ children }) {
-  const { user } = useAuth();
+  const { user, updateProfile: updateAuthProfile } = useAuth();
   const psychologistId = user?.psychologistId || 'psy-01';
   const storageKey = `${STORAGE_PREFIX}${psychologistId}`;
 
@@ -468,12 +645,15 @@ export function PsychologistPortalProvider({ children }) {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
-        return JSON.parse(raw);
+        return mergeClientBookedSessions(
+          normalizeCounselorPortalData(JSON.parse(raw), psychologistId),
+          psychologistId
+        );
       }
     } catch {
       // Fallback to seed
     }
-    return createInitialPortalData(psychologistId);
+    return mergeClientBookedSessions(createInitialPortalData(psychologistId), psychologistId);
   });
 
   // Reload if switched to another psychologist account
@@ -481,13 +661,18 @@ export function PsychologistPortalProvider({ children }) {
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
-        setData(JSON.parse(raw));
+        setData(
+          mergeClientBookedSessions(
+            normalizeCounselorPortalData(JSON.parse(raw), psychologistId),
+            psychologistId
+          )
+        );
         return;
       }
     } catch {
       // Ignore storage error
     }
-    setData(createInitialPortalData(psychologistId));
+    setData(mergeClientBookedSessions(createInitialPortalData(psychologistId), psychologistId));
   }, [psychologistId, storageKey]);
 
   useEffect(() => {
@@ -514,11 +699,18 @@ export function PsychologistPortalProvider({ children }) {
       profile: {
         ...prev.profile,
         ...updates,
-        // SIPP dan nama gelar tetap terkunci (hanya diubah via verifikasi admin)
+        // SIPP, nama gelar, dan tier pengalaman tetap terkunci (hanya diubah via verifikasi admin)
         sipp_number: prev.profile.sipp_number,
         full_name_with_title: prev.profile.full_name_with_title,
+        experience_range: prev.profile.experience_range,
+        years_of_experience: prev.profile.years_of_experience,
       },
     }));
+
+    if (updates.avatar_url !== undefined) {
+      savePractitionerAvatar(psychologistId, updates.avatar_url);
+      updateAuthProfile({ avatarUrl: updates.avatar_url });
+    }
     return { ok: true };
   };
 
@@ -782,10 +974,18 @@ export function PsychologistPortalProvider({ children }) {
       }
     });
 
+    const providerTypeForPayout = data.profile?.provider_type || 'psychologist';
+    const experienceTierForPayout = getExperienceTier(data.profile);
+
     const availableRows = data.sessions
       .filter((s) => s.session_status === 'completed' && !reservedIds.has(s.id))
       .map((s) => {
-        const pkg = calculatePackagePrice(s.counseling_method, s.total_sessions);
+        const pkg = calculateTierPackagePrice(
+          providerTypeForPayout,
+          s.counseling_method,
+          s.total_sessions,
+          experienceTierForPayout
+        );
         const netSessionPrice = pkg.price_per_session_idr;
         const psychologistShare = Math.round((netSessionPrice * REVENUE_SHARE_PERCENT) / 100);
         return { sessionId: s.id, share: psychologistShare };
@@ -875,8 +1075,14 @@ export function PsychologistPortalProvider({ children }) {
       data.adminRequests || buildSeedAdminRequests(data.profile.id, data.profile.sipp_number);
     const openAdminRequestsCount = adminRequests.filter((r) => r.status === 'pending').length;
 
+    const providerType = data.profile?.provider_type || 'psychologist';
+    const isCounselor = providerType === 'counselor';
+    const experienceTier = getExperienceTier(data.profile);
+    const revenueSharePercent = REVENUE_SHARE_PERCENT;
+
     const payoutAccount = data.payoutAccount || buildSeedPayoutAccount(data.profile);
-    const payouts = data.payouts || buildSeedPayouts(data.profile.id, payoutAccount);
+    const payouts =
+      data.payouts || buildSeedPayouts(data.profile.id, payoutAccount, data.profile);
 
     const sessionPayoutStatusMap = {};
     payouts.forEach((payout) => {
@@ -889,9 +1095,14 @@ export function PsychologistPortalProvider({ children }) {
     const earningLedger = data.sessions
       .filter((s) => s.session_status !== 'no_show' && s.session_status !== 'cancelled')
       .map((s) => {
-        const pkg = calculatePackagePrice(s.counseling_method, s.total_sessions);
+        const pkg = calculateTierPackagePrice(
+          providerType,
+          s.counseling_method,
+          s.total_sessions,
+          experienceTier
+        );
         const netSessionPrice = pkg.price_per_session_idr;
-        const psychologistShare = Math.round((netSessionPrice * REVENUE_SHARE_PERCENT) / 100);
+        const psychologistShare = Math.round((netSessionPrice * revenueSharePercent) / 100);
         const platformFee = netSessionPrice - psychologistShare;
 
         let earningStatus = 'pending'; // scheduled / ongoing
@@ -950,6 +1161,9 @@ export function PsychologistPortalProvider({ children }) {
 
     return {
       profile: data.profile,
+      providerType,
+      isCounselor,
+      revenueSharePercent,
       sippExpiryInfo,
       schedules: data.schedules,
       sessions: data.sessions,

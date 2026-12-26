@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -11,7 +11,6 @@ import {
   CalendarBlank,
   CaretLeft,
   CaretRight,
-  Quotes,
   Question,
   Star,
   X,
@@ -26,12 +25,15 @@ import BookingPreviewModal, {
 import {
   SPECIALTIES,
   COUNSELING_DURATION_MINUTES,
-  COUNSELING_MAX_DURATION_MINUTES,
   MIN_LEAD_TIME_HOURS,
   findPractitionerBySlugOrId,
   formatPractitionerLicenses,
   getReviewsByPractitionerId,
   getTierPricing,
+  getExperienceTier,
+  getExperienceLabel,
+  getTierPath,
+  getPractitionerProfilePath,
   formatRupiah,
   getUpcomingDates,
   getSlotsForPsychologistOnDate,
@@ -180,7 +182,7 @@ function ReviewsModal({ isOpen, title, reviews, onClose }) {
   );
 }
 
-export default function PractitionerProfilePage() {
+export default function PractitionerProfilePage({ expectedTier = null }) {
   const { practitionerId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -274,7 +276,7 @@ export default function PractitionerProfilePage() {
             Halaman praktisi yang kamu cari tidak tersedia atau tautannya sudah berubah.
           </p>
           <div className="pt-2">
-            <Link to="/psychologists">
+            <Link to="/konseling">
               <Button variant="primary" size="md">
                 Kembali ke Pilihan Layanan
               </Button>
@@ -285,9 +287,15 @@ export default function PractitionerProfilePage() {
     );
   }
 
+  if (expectedTier && practitioner.provider_type !== expectedTier) {
+    return <Navigate to={getPractitionerProfilePath(practitioner)} replace />;
+  }
+
   const isCounselor = practitioner.provider_type === 'counselor';
-  const roleLabel = isCounselor ? 'Konselor' : 'Psikolog';
-  const tierPricing = getTierPricing(practitioner.provider_type);
+  const roleLabel = isCounselor ? 'Konselor Sebaya' : 'Psikolog';
+  const experienceTier = getExperienceTier(practitioner);
+  const experienceLabel = getExperienceLabel(practitioner);
+  const tierPricing = getTierPricing(practitioner.provider_type, experienceTier);
   const activeDate =
     upcomingDates.find((d) => d.isoDate === selectedDateIso) || upcomingDates[0];
   const activeSlot =
@@ -350,7 +358,7 @@ export default function PractitionerProfilePage() {
       <div className="bg-humind-primary-50/75 border-b border-humind-primary-100/80">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 sm:pb-24 space-y-3">
           <Link
-            to={`/psychologists?tier=${practitioner.provider_type}`}
+            to={getTierPath(practitioner.provider_type)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-humind-neutral-600 hover:text-humind-cobalt transition-colors"
           >
             <ArrowLeft weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
@@ -401,7 +409,7 @@ export default function PractitionerProfilePage() {
                       {visibleTopics.map((slug) => (
                         <Link
                           key={slug}
-                          to={`/psychologists?tier=${practitioner.provider_type}&specialty=${slug}`}
+                          to={`${getTierPath(practitioner.provider_type)}?specialty=${slug}`}
                           className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-humind-primary-50 text-humind-cobalt hover:bg-humind-primary-100 transition-colors"
                         >
                           {SPECIALTY_SHORT_MAP[slug] || slug}
@@ -428,8 +436,12 @@ export default function PractitionerProfilePage() {
                 Tentang {practitioner.short_name || practitioner.full_name_with_title}
               </h3>
 
-              {/* 2-Column Credentials Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pb-5 border-b border-humind-neutral-100">
+              {/* Credentials Grid (Psychologist shows Education + License; Konselor Sebaya shows Education only) */}
+              <div
+                className={`grid grid-cols-1 ${
+                  isCounselor ? '' : 'sm:grid-cols-2'
+                } gap-5 pb-5 border-b border-humind-neutral-100`}
+              >
                 <div className="space-y-2">
                   <div className="inline-flex items-center gap-2 text-sm font-semibold text-humind-ink">
                     <GraduationCap
@@ -448,25 +460,29 @@ export default function PractitionerProfilePage() {
                   </ul>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="inline-flex items-center gap-2 text-sm font-semibold text-humind-ink">
-                    <ShieldCheck
-                      weight="fill"
-                      className="w-5 h-5 text-humind-cobalt shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Nomor Izin Praktik</span>
+                {!isCounselor && (
+                  <div className="space-y-2">
+                    <div className="inline-flex items-center gap-2 text-sm font-semibold text-humind-ink">
+                      <ShieldCheck
+                        weight="fill"
+                        className="w-5 h-5 text-humind-cobalt shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Nomor Izin Praktik</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-humind-neutral-600 leading-relaxed tabular-nums-clean break-words">
+                      {formatPractitionerLicenses(practitioner) || 'Belum dicantumkan'}
+                    </p>
+                    {experienceLabel && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-humind-neutral-500 pt-0.5 tabular-nums-clean">
+                        <span className="inline-flex items-center gap-1">
+                          <Briefcase weight="fill" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
+                          <span>{experienceLabel}</span>
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs sm:text-sm text-humind-neutral-600 leading-relaxed tabular-nums-clean break-words">
-                    {formatPractitionerLicenses(practitioner) || 'Belum dicantumkan'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-humind-neutral-500 pt-0.5 tabular-nums-clean">
-                    <span className="inline-flex items-center gap-1">
-                      <Briefcase weight="fill" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
-                      <span>{practitioner.years_of_experience} tahun praktik</span>
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
 
               {/* Bio with Expand Toggle */}
@@ -611,25 +627,6 @@ export default function PractitionerProfilePage() {
                     );
                   })}
                 </div>
-              </section>
-            )}
-
-            {/* Personal Quote Banner (Warm Editorial Highlight) */}
-            {practitioner.quote && (
-              <section className="rounded-2xl bg-humind-primary-50/60 border border-humind-primary-100/80 px-6 py-6 sm:px-10 sm:py-7 flex items-center justify-between gap-4">
-                <Quotes
-                  weight="fill"
-                  className="w-7 h-7 text-humind-cobalt/20 shrink-0 self-start hidden sm:block"
-                  aria-hidden="true"
-                />
-                <blockquote className="font-display text-sm sm:text-base font-semibold text-humind-cobalt text-center leading-relaxed flex-1">
-                  &ldquo;{practitioner.quote}&rdquo;
-                </blockquote>
-                <Quotes
-                  weight="fill"
-                  className="w-7 h-7 text-humind-cobalt/20 shrink-0 self-end rotate-180 hidden sm:block"
-                  aria-hidden="true"
-                />
               </section>
             )}
 
@@ -780,12 +777,10 @@ export default function PractitionerProfilePage() {
               <div className="pt-3 border-t border-humind-neutral-100 flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1 text-humind-neutral-500 tabular-nums-clean">
                   <Clock weight="fill" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
-                  <span>
-                    {COUNSELING_DURATION_MINUTES} mnt (maks. {COUNSELING_MAX_DURATION_MINUTES})
-                  </span>
+                  <span>{COUNSELING_DURATION_MINUTES} menit</span>
                 </span>
                 <span className="font-bold text-humind-ink tabular-nums-clean">
-                  Mulai {formatRupiah(tierPricing.chat.base_price_idr)}
+                  {formatRupiah(tierPricing.chat.base_price_idr)} / sesi
                 </span>
               </div>
 
@@ -817,6 +812,7 @@ export default function PractitionerProfilePage() {
 
       <ApproachInfoModal
         isOpen={isApproachInfoOpen}
+        providerType={practitioner.provider_type}
         onClose={() => setIsApproachInfoOpen(false)}
       />
 

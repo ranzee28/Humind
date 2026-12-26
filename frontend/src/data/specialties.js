@@ -6,6 +6,7 @@ import {
   HeartBreak,
   Wallet,
 } from '@phosphor-icons/react';
+import { loadAllClientReviews } from '../utils/clientReviews';
 
 /**
  * Master seed selaras 100% dengan tabel `specialties` di database_skema.md.
@@ -141,12 +142,48 @@ export const PSYCHOLOGY_APPROACHES = [
   },
 ];
 
+export const COUNSELOR_APPROACHES = [
+  {
+    slug: 'sfbc',
+    short_label: 'SFBC',
+    full_name: 'Solution-Focused Brief Counseling',
+    summary:
+      'Langsung fokus pada tujuan dan langkah kecil yang bisa kamu coba secepatnya (action plan).',
+    best_for: 'Tugas/skripsi buntu, manajemen waktu, dan kebingungan ringan.',
+  },
+  {
+    slug: 'mi',
+    short_label: 'Motivational Interviewing (MI)',
+    full_name: 'Penggalian Motivasi Intrinsik',
+    summary:
+      'Membantumu yang sedang ragu atau bimbang menemukan motivasi dari dalam diri sendiri.',
+    best_for: 'Prokrastinasi, kebingungan karier, dan perubahan kebiasaan.',
+  },
+  {
+    slug: 'cbt-ringan',
+    short_label: 'CBT Ringan / Psikoedukasi',
+    full_name: 'Pengaturan Diri Sederhana',
+    summary:
+      'Membantumu memahami stres harian serta melatih teknik pengaturan diri yang sederhana.',
+    best_for: 'Adaptasi kampus dan stres akademik ringan.',
+  },
+  {
+    slug: 'konseling-karier',
+    short_label: 'Konseling Karier / Reflektif',
+    full_name: 'Pemetaan Minat & Arah',
+    summary:
+      'Memetakan minat, kekuatan diri, dan pilihan langkah kuliah maupun pascakampus.',
+    best_for: 'Bingung jurusan, magang, dan quarter-life crisis.',
+  },
+];
+
 export function formatApproachesLabel(approachSlugs = [], customApproach = '', fallback = '') {
   const labels = [];
+  const allApproaches = [...PSYCHOLOGY_APPROACHES, ...COUNSELOR_APPROACHES];
   if (Array.isArray(approachSlugs)) {
     approachSlugs.forEach((slug) => {
       if (slug === 'lainnya') return;
-      const matched = PSYCHOLOGY_APPROACHES.find((a) => a.slug === slug);
+      const matched = allApproaches.find((a) => a.slug === slug);
       if (matched) labels.push(matched.short_label);
     });
   }
@@ -226,6 +263,7 @@ export const MOCK_PSYCHOLOGISTS = [
     avatar_url: '/images/psychologist-session.jpg',
     initials: 'NL',
     years_of_experience: 6,
+    experience_range: '5+',
     is_active: true,
     specialty_slugs: ['burnout-tugas', 'insecurity-krisis-pd'],
     methods: ['chat', 'call', 'video'],
@@ -267,7 +305,8 @@ export const MOCK_PSYCHOLOGISTS = [
     quote: 'Kamu tidak harus langsung tahu seluruh jalan di depan; cukup temukan satu langkah yang masuk akal hari ini.',
     avatar_url: '/images/psychologist-dimas.jpg',
     initials: 'DS',
-    years_of_experience: 5,
+    years_of_experience: 3,
+    experience_range: '0-4',
     is_active: true,
     specialty_slugs: ['krisis-arah-karir', 'insomnia-overthinking'],
     methods: ['chat', 'video'],
@@ -310,6 +349,7 @@ export const MOCK_PSYCHOLOGISTS = [
     avatar_url: '/images/psychologist-aulia.jpg',
     initials: 'AR',
     years_of_experience: 8,
+    experience_range: '5+',
     is_active: true,
     specialty_slugs: ['toxic-circle', 'kecemasan-finansial'],
     methods: ['chat', 'call', 'video'],
@@ -318,8 +358,8 @@ export const MOCK_PSYCHOLOGISTS = [
 ];
 
 /**
- * Dummy data praktisi Konselor Non-Klinis (bimbingan biasa & screening awal).
- * Dipisahkan tegas dari Psikolog berlisensi SILP/SIPPK sesuai validasi HIMPSI.
+ * Dummy data praktisi Konselor Sebaya (pendampingan awal & ruang cerita terarah).
+ * Tanpa tampilan nomor izin/lisensi; kasus klinis atau kompleks dirujuk ke Psikolog.
  */
 export const MOCK_COUNSELORS = [
   {
@@ -328,33 +368,32 @@ export const MOCK_COUNSELORS = [
     short_name: 'Raka',
     provider_type: 'counselor',
     is_clinical: false,
-    full_name_with_title: 'Raka Pratama, S.Pd., Kons.',
-    clinical_role: 'Konselor',
+    full_name_with_title: 'Raka Pratama, S.Pd.',
+    clinical_role: 'Konselor Sebaya',
     organization: 'Bimbingan & Konseling',
-    license_type: 'KON',
-    license_number: '2024-0318',
+    license_type: null,
+    license_number: null,
     str_number: null,
-    license_display: 'KON: 2024-0318',
+    license_display: null,
     sipp_number: null,
     verification_url: null,
-    verification_label: 'Verifikasi Internal Humind',
-    education: 'S1 Bimbingan & Konseling + Profesi Konselor',
+    verification_label: null,
+    education: 'S1 Bimbingan & Konseling',
     education_history: [
-      'Pendidikan Profesi Konselor, Universitas Negeri Semarang',
       'S1 Bimbingan dan Konseling, Universitas Negeri Semarang',
     ],
     specialization_slug: 'bimbingan-akademik',
     specialization_label: 'Bimbingan Akademik & Pribadi',
     scope_summary:
-      'Bimbingan ringan, penyusunan action plan, penataan pikiran, dan screening awal. Tidak melakukan asesmen psikodiagnostik maupun menegakkan diagnosis klinis.',
-    approach: 'Solution-Focused Brief Counseling',
-    approach_slugs: [],
-    approach_custom: 'Solution-Focused Brief Counseling',
+      'Pendampingan ringan, penyusunan action plan, penataan pikiran, dan screening awal. Tidak melakukan asesmen psikodiagnostik maupun menegakkan diagnosis klinis.',
+    approach: 'SFBC · Motivational Interviewing (MI)',
+    approach_slugs: ['sfbc', 'mi'],
+    approach_custom: '',
     languages: 'ID',
     bio_summary:
       'Teman diskusi terarah untuk mengatur ritme belajar, mengatasi kebuntuan awal tugas/skripsi, serta memetakan langkah pertama saat merasa kewalahan.',
     bio_full:
-      'Raka adalah Konselor dengan latar belakang Bimbingan dan Konseling yang terbiasa mendampingi mahasiswa mengatur manajemen waktu, mengurai rasa kewalahan akibat tumpukan tugas kuliah, serta membangun kembali rasa percaya diri saat presentasi. Sesi bersama Raka bersifat praktis, suportif, dan berfokus pada langkah kecil yang bisa langsung diterapkan setelah sesi.',
+      'Raka adalah Konselor Sebaya dengan latar belakang Bimbingan dan Konseling yang terbiasa mendampingi mahasiswa mengatur manajemen waktu, mengurai rasa kewalahan akibat tumpukan tugas kuliah, serta membangun kembali rasa percaya diri saat presentasi. Sesi bersama Raka bersifat praktis, suportif, dan berfokus pada langkah kecil yang bisa langsung diterapkan setelah sesi.',
     quote: 'Mulai dari satu hal kecil yang bisa kamu kendalikan hari ini — sisanya kita urai bersama.',
     avatar_url: null,
     initials: 'RP',
@@ -372,15 +411,15 @@ export const MOCK_COUNSELORS = [
     provider_type: 'counselor',
     is_clinical: false,
     full_name_with_title: 'Sinta Maharani, S.Pd.',
-    clinical_role: 'Konselor',
+    clinical_role: 'Konselor Sebaya',
     organization: 'Bimbingan & Konseling',
-    license_type: 'KON',
-    license_number: '2024-0512',
+    license_type: null,
+    license_number: null,
     str_number: null,
-    license_display: 'KON: 2024-0512',
+    license_display: null,
     sipp_number: null,
     verification_url: null,
-    verification_label: 'Verifikasi Internal Humind',
+    verification_label: null,
     education: 'S1 Bimbingan & Konseling',
     education_history: [
       'S1 Bimbingan dan Konseling, Universitas Negeri Yogyakarta',
@@ -389,9 +428,9 @@ export const MOCK_COUNSELORS = [
     specialization_label: 'Bimbingan Karier & Adaptasi',
     scope_summary:
       'Bimbingan pengembangan diri, arah karier, dinamika pertemanan ringan, dan screening awal. Kasus klinis atau trauma berat akan dirujuk ke Psikolog.',
-    approach: 'Humanistik · Perencanaan Aksi Praktis',
-    approach_slugs: ['humanistik'],
-    approach_custom: 'Perencanaan Aksi Praktis',
+    approach: 'Konseling Karier / Reflektif · CBT Ringan / Psikoedukasi',
+    approach_slugs: ['konseling-karier', 'cbt-ringan'],
+    approach_custom: '',
     languages: 'ID / EN',
     bio_summary:
       'Mendampingi mahasiswa yang bingung menentukan arah karier pascakampus, beradaptasi dengan kehidupan kos, atau ingin membangun batasan relasi sehat sehari-hari.',
@@ -582,9 +621,19 @@ export const MOCK_PRACTITIONER_REVIEWS = [
 
 export function getReviewsByPractitionerId(practitionerId) {
   if (!practitionerId) return [];
-  return MOCK_PRACTITIONER_REVIEWS.filter(
+  const clientReviews = loadAllClientReviews().filter(
     (review) => review.practitioner_id === practitionerId
-  ).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  );
+  const baseReviews = MOCK_PRACTITIONER_REVIEWS.filter(
+    (review) => review.practitioner_id === practitionerId
+  );
+  const seenIds = new Set(clientReviews.map((r) => r.id));
+  const merged = [...clientReviews, ...baseReviews.filter((r) => !seenIds.has(r.id))];
+  return merged.sort((a, b) =>
+    String(b.updated_at || b.created_at).localeCompare(
+      String(a.updated_at || a.created_at)
+    )
+  );
 }
 
 /**
@@ -632,7 +681,7 @@ export const MOCK_PSYCHOLOGIST_SCHEDULES = [
 ];
 
 /**
- * Dummy jadwal rutin mingguan untuk Konselor Non-Klinis (terpisah agar portal psikolog tidak terdampak).
+ * Dummy jadwal rutin mingguan untuk Konselor Sebaya (terpisah agar portal psikolog tidak terdampak).
  */
 export const MOCK_COUNSELOR_SCHEDULES = [
   // Raka Pratama (csl-01): Senin–Sabtu
@@ -770,58 +819,98 @@ export const COUNSELING_METHOD_PRICING = {
 };
 
 /**
- * Estimasi tarif terpisah per tier (Konselor vs Psikolog) sebelum finalisasi
+ * Estimasi tarif terpisah per tier (Konselor Sebaya vs Psikolog) sebelum finalisasi
  * perhitungan pajak (PPh 21 / PPN) & biaya back office bersama tim.
  */
 export const PROVIDER_TIER_PRICING = {
   counselor: {
     chat: {
-      base_price_idr: 50000,
+      base_price_idr: 59000,
       label: 'Chat',
       full_label: 'Chat Teks Real-Time',
-      desc: 'Mulai bercerita ringan dengan tenang tanpa kamera.',
+      desc: 'Tarif sama untuk semua metode — mulai cerita dengan tenang tanpa kamera.',
     },
     call: {
-      base_price_idr: 75000,
+      base_price_idr: 59000,
       label: 'Voice',
       full_label: 'Voice Call',
-      desc: 'Diskusi terarah lebih hangat tanpa menyalakan kamera.',
+      desc: 'Tarif sama untuk semua metode — diskusi lebih hangat tanpa menyalakan kamera.',
     },
     video: {
-      base_price_idr: 95000,
+      base_price_idr: 59000,
       label: 'Video',
       full_label: 'Video Call',
-      desc: 'Tatap muka virtual untuk bimbingan & screening awal.',
+      desc: 'Tarif sama untuk semua metode — tatap muka virtual untuk bimbingan & screening awal.',
     },
   },
   psychologist: {
     chat: {
-      base_price_idr: 150000,
+      base_price_idr: 179000,
       label: 'Chat',
       full_label: 'Chat Teks Real-Time',
-      desc: 'Sesi bersama psikolog melalui ruang chat terenkripsi.',
+      desc: 'Tarif sama untuk semua metode — sesi bersama psikolog via chat terenkripsi.',
     },
     call: {
-      base_price_idr: 200000,
+      base_price_idr: 179000,
       label: 'Voice',
       full_label: 'Voice Call',
-      desc: 'Intonasi lebih hangat bersama psikolog tanpa menyalakan kamera.',
+      desc: 'Tarif sama untuk semua metode — intonasi lebih hangat tanpa menyalakan kamera.',
     },
     video: {
-      base_price_idr: 250000,
+      base_price_idr: 179000,
       label: 'Video',
       full_label: 'Video Call',
-      desc: 'Tatap muka virtual untuk asesmen & pendampingan mendalam.',
+      desc: 'Tarif sama untuk semua metode — tatap muka virtual untuk asesmen & pendampingan mendalam.',
+    },
+  },
+  psychologist_experienced: {
+    chat: {
+      base_price_idr: 249000,
+      label: 'Chat',
+      full_label: 'Chat Teks Real-Time',
+      desc: 'Tarif sama untuk semua metode — sesi bersama psikolog berpengalaman (5+ tahun).',
+    },
+    call: {
+      base_price_idr: 249000,
+      label: 'Voice',
+      full_label: 'Voice Call',
+      desc: 'Tarif sama untuk semua metode — diskusi hangat bersama psikolog berpengalaman (5+ tahun).',
+    },
+    video: {
+      base_price_idr: 249000,
+      label: 'Video',
+      full_label: 'Video Call',
+      desc: 'Tarif sama untuk semua metode — tatap muka virtual bersama psikolog berpengalaman (5+ tahun).',
     },
   },
 };
 
-export function getTierPricing(providerType = 'psychologist') {
-  return PROVIDER_TIER_PRICING[providerType] || PROVIDER_TIER_PRICING.psychologist;
+export function getExperienceTier(practitioner) {
+  if (!practitioner || practitioner.provider_type === 'counselor') return null;
+  if (practitioner.experience_range === '5+') return '5+';
+  if (practitioner.experience_range === '0-4') return '0-4';
+  return Number(practitioner.years_of_experience) >= 5 ? '5+' : '0-4';
 }
 
-export function calculateTierPackagePrice(providerType, method, sessionCount = 1) {
-  const tierPricing = getTierPricing(providerType);
+export function getExperienceLabel(practitioner) {
+  const tier = getExperienceTier(practitioner);
+  if (!tier) return '';
+  return tier === '5+' ? '5+ tahun praktik' : '0–4 tahun praktik';
+}
+
+export function getTierPricing(providerType = 'psychologist', experienceTier = null) {
+  if (providerType === 'counselor') return PROVIDER_TIER_PRICING.counselor;
+  if (experienceTier === '5+') return PROVIDER_TIER_PRICING.psychologist_experienced;
+  return PROVIDER_TIER_PRICING.psychologist;
+}
+
+export function calculateTierPackagePrice(
+  providerType,
+  method,
+  sessionCount = 1,
+  experienceTier = null
+) {
+  const tierPricing = getTierPricing(providerType, experienceTier);
   const methodMeta = tierPricing[method] || tierPricing.chat;
   const bundle =
     COUNSELING_BUNDLE_OPTIONS.find((item) => item.session_count === sessionCount) ||
@@ -847,7 +936,7 @@ export function calculateTierPackagePrice(providerType, method, sessionCount = 1
 export const COUNSELING_BUNDLE_OPTIONS = [
   { session_count: 1, discount_percentage: 0, label: '1 Sesi', helper: 'Coba sekali' },
   { session_count: 2, discount_percentage: 10, label: '2 Sesi', helper: 'Hemat 10%' },
-  { session_count: 4, discount_percentage: 20, label: '4 Sesi', helper: 'Hemat 20%' },
+  { session_count: 4, discount_percentage: 15, label: '4 Sesi', helper: 'Hemat 15%' },
 ];
 
 export const COUNSELING_PACKAGES = Object.entries(COUNSELING_METHOD_PRICING).flatMap(
@@ -883,6 +972,17 @@ export function calculatePackagePrice(method, sessionCount = 1) {
       (item) => item.counseling_method === 'chat' && item.session_count === 1
     );
   return pkg;
+}
+
+export function getTierPath(providerType) {
+  if (providerType === 'counselor') return '/konselor';
+  if (providerType === 'psychologist') return '/psikolog';
+  return '/konseling';
+}
+
+export function getPractitionerProfilePath(practitioner) {
+  if (!practitioner) return '/konseling';
+  return `${getTierPath(practitioner.provider_type)}/${practitioner.slug || practitioner.id}`;
 }
 
 export function formatRupiah(amount) {

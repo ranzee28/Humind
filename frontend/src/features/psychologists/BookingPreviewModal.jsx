@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ChatCircleText,
@@ -7,7 +7,6 @@ import {
   VideoCamera,
   X,
   EyeSlash,
-  CheckCircle,
   LockSimple,
   Tag,
   ClipboardText,
@@ -15,12 +14,18 @@ import {
 import Button from '../../components/common/Button';
 import { useAuth } from '../../context/AuthContext';
 import {
+  CHECKOUT_HOLD_SECONDS,
+  generateOrderRefs,
+  savePendingCheckout,
+} from '../../utils/pendingCheckout';
+import { getSavedPractitionerAvatar } from '../../utils/practitionerAvatars';
+import {
   COUNSELING_DURATION_MINUTES,
-  COUNSELING_MAX_DURATION_MINUTES,
   SLOT_BUFFER_MINUTES,
   MIN_LEAD_TIME_HOURS,
   COUNSELING_BUNDLE_OPTIONS,
   getTierPricing,
+  getExperienceTier,
   calculateTierPackagePrice,
   formatPractitionerLicenses,
   formatRupiah,
@@ -53,11 +58,15 @@ export function PractitionerAvatar({ practitioner, size = 'md', className = '' }
     lg: 'w-28 h-28 sm:w-36 sm:h-36 text-3xl rounded-[26px]',
   };
   const dim = dims[size] || dims.md;
+  const resolvedAvatar = getSavedPractitionerAvatar(
+    practitioner?.id,
+    practitioner?.avatar_url
+  );
 
-  if (practitioner.avatar_url) {
+  if (resolvedAvatar) {
     return (
       <img
-        src={practitioner.avatar_url}
+        src={resolvedAvatar}
         alt={practitioner.full_name_with_title}
         className={`${dim} object-cover object-top ring-1 ring-humind-ink/10 shrink-0 bg-humind-surface ${className}`}
       />
@@ -82,6 +91,7 @@ export default function BookingPreviewModal({
   onClose,
 }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isCounselor = psychologist?.provider_type === 'counselor';
   const [selectedMethod, setSelectedMethod] = useState(psychologist?.methods?.[0] || 'chat');
   const [sessionCount, setSessionCount] = useState(1);
@@ -91,7 +101,7 @@ export default function BookingPreviewModal({
   const [useAnonymous, setUseAnonymous] = useState(user?.isAnonymous ?? true);
   const [alias, setAlias] = useState(user?.alias || '');
   const [consentChecked, setConsentChecked] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+
 
   const upcomingDates = useMemo(() => {
     if (!psychologist) return [];
@@ -114,7 +124,7 @@ export default function BookingPreviewModal({
     setUseAnonymous(user?.isAnonymous ?? true);
     setAlias(user?.alias || '');
     setConsentChecked(false);
-    setSubmitted(false);
+
 
     const matchedInitialDate = initialDateIso
       ? upcomingDates.find((d) => d.isoDate === initialDateIso)
@@ -154,12 +164,14 @@ export default function BookingPreviewModal({
     activeDate?.slots?.find((s) => s.id === selectedSlotId && s.status === 'available') || null;
   const isConsecutiveDouble = sessionCount === 2 && twoSessionMode === 'consecutive';
   const selectedMethodLabel = METHOD_META[selectedMethod]?.fullLabel || 'Chat';
-  const tierPricing = getTierPricing(psychologist.provider_type);
+  const experienceTier = getExperienceTier(psychologist);
+  const tierPricing = getTierPricing(psychologist.provider_type, experienceTier);
   const selectedMethodMeta = tierPricing[selectedMethod] || tierPricing.chat;
   const pricing = calculateTierPackagePrice(
     psychologist.provider_type,
     selectedMethod,
-    sessionCount
+    sessionCount,
+    experienceTier
   );
 
   const displayedRangeLabel = selectedSlot
@@ -172,13 +184,58 @@ export default function BookingPreviewModal({
     : '';
 
   const credentialSummary = isCounselor
-    ? 'Konselor'
+    ? ''
     : formatPractitionerLicenses(psychologist) || 'Psikolog';
 
   const handleSelectDate = (dateItem) => {
     setSelectedDateIso(dateItem.isoDate);
     const firstOpen = dateItem.slots.find((s) => s.status === 'available');
     setSelectedSlotId(firstOpen?.id || null);
+  };
+
+  const handleProceedToPayment = () => {
+    if (!consentChecked || !selectedSlot || !activeDate) return;
+    const refs = generateOrderRefs();
+    const totalDurationMinutes = isConsecutiveDouble
+      ? COUNSELING_DURATION_MINUTES * 2
+      : COUNSELING_DURATION_MINUTES;
+    const endTime = addMinutesToTimeStr(selectedSlot.start_time, totalDurationMinutes).replace(
+      '.',
+      ':'
+    );
+    const clientDisplayName = useAnonymous
+      ? alias.trim() || 'Kawan Biru'
+      : user.fullName;
+
+    savePendingCheckout({
+      orderNumber: refs.orderNumber,
+      invoiceRef: refs.invoiceRef,
+      expiresAtIso: new Date(Date.now() + CHECKOUT_HOLD_SECONDS * 1000).toISOString(),
+      selectedMethod,
+      sessionCount,
+      isConsecutiveDouble,
+      totalDurationMinutes,
+      dateIso: activeDate.isoDate,
+      dateFullLabel: activeDate.fullLabel,
+      startTime: selectedSlot.start_time,
+      endTime,
+      displayedRangeLabel,
+      useAnonymous,
+      clientDisplayName,
+      credentialSummary,
+      pricing,
+      practitioner: {
+        id: psychologist.id,
+        slug: psychologist.slug || psychologist.id,
+        provider_type: psychologist.provider_type,
+        full_name_with_title: psychologist.full_name_with_title,
+        avatar_url: psychologist.avatar_url || null,
+        initials: psychologist.initials || '',
+      },
+    });
+
+    onClose();
+    navigate('/pembayaran/ringkasan');
   };
 
   return (
@@ -211,11 +268,10 @@ export default function BookingPreviewModal({
             <X weight="bold" className="w-4 h-4" />
           </button>
 
-          {!submitted ? (
-            <div className="space-y-5">
+          <div className="space-y-5">
               <div className="space-y-1 pr-10">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-humind-cobalt">
-                  Atur {isCounselor ? 'Sesi Konselor' : 'Layanan Psikolog'}
+                  Atur {isCounselor ? 'Sesi Konselor Sebaya' : 'Layanan Psikolog'}
                 </p>
                 <div className="flex items-center gap-3.5 pt-1">
                   <PractitionerAvatar practitioner={psychologist} size="sm" />
@@ -227,7 +283,8 @@ export default function BookingPreviewModal({
                       {psychologist.full_name_with_title}
                     </h2>
                     <p className="text-xs text-humind-neutral-500 mt-0.5 tabular-nums-clean">
-                      {credentialSummary} · {getNextAvailableSlotLabel(psychologist.id)}
+                      {credentialSummary ? `${credentialSummary} · ` : ''}
+                      {getNextAvailableSlotLabel(psychologist.id)}
                     </p>
                   </div>
                 </div>
@@ -239,12 +296,15 @@ export default function BookingPreviewModal({
                   <label className="block text-xs font-semibold text-humind-ink">
                     1. Pilih metode sesi
                   </label>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-humind-surface text-humind-neutral-600 text-[11px] font-semibold tabular-nums-clean">
-                    <LockSimple weight="bold" className="w-3 h-3 text-humind-cobalt" aria-hidden="true" />
-                    <span>
-                      {COUNSELING_DURATION_MINUTES} mnt (maks. {COUNSELING_MAX_DURATION_MINUTES} mnt)
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-humind-primary-50 text-humind-cobalt text-[11px] font-semibold">
+                      Bebas pilih · Tarif sama
                     </span>
-                  </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-humind-surface text-humind-neutral-600 text-[11px] font-semibold tabular-nums-clean">
+                      <LockSimple weight="bold" className="w-3 h-3 text-humind-cobalt" aria-hidden="true" />
+                      <span>{COUNSELING_DURATION_MINUTES} menit</span>
+                    </span>
+                  </div>
                 </div>
                 <div
                   className={`grid gap-2 ${
@@ -253,7 +313,6 @@ export default function BookingPreviewModal({
                 >
                   {psychologist.methods.map((method) => {
                     const meta = METHOD_META[method];
-                    const pricingMeta = tierPricing[method];
                     const Icon = meta.icon;
                     const active = selectedMethod === method;
                     return (
@@ -269,13 +328,6 @@ export default function BookingPreviewModal({
                       >
                         <Icon weight="fill" className="w-4 h-4" aria-hidden="true" />
                         <span>{meta.label}</span>
-                        <span
-                          className={`text-[10px] font-medium tabular-nums-clean ${
-                            active ? 'text-white/80' : 'text-humind-neutral-500'
-                          }`}
-                        >
-                          {formatRupiah(pricingMeta.base_price_idr)}
-                        </span>
                       </button>
                     );
                   })}
@@ -294,6 +346,12 @@ export default function BookingPreviewModal({
                   {COUNSELING_BUNDLE_OPTIONS.map((bundle) => {
                     const active = sessionCount === bundle.session_count;
                     const hasDiscount = bundle.discount_percentage > 0;
+                    const bundlePricing = calculateTierPackagePrice(
+                      psychologist.provider_type,
+                      selectedMethod,
+                      bundle.session_count,
+                      experienceTier
+                    );
                     return (
                       <button
                         key={bundle.session_count}
@@ -307,6 +365,13 @@ export default function BookingPreviewModal({
                       >
                         <span className="text-xs font-semibold tabular-nums-clean">
                           {bundle.label}
+                        </span>
+                        <span
+                          className={`text-[11px] font-bold tabular-nums-clean ${
+                            active ? 'text-white' : 'text-humind-ink'
+                          }`}
+                        >
+                          {formatRupiah(bundlePricing.final_price_idr)}
                         </span>
                         <span
                           className={`text-[10px] font-semibold px-2 py-0.5 rounded-full tabular-nums-clean ${
@@ -558,7 +623,7 @@ export default function BookingPreviewModal({
                     aria-hidden="true"
                   />
                   <p>
-                    <strong className="text-humind-ink">Persiapan sesi:</strong> Setelah pembayaran, kamu akan mengisi inventori awal (DASS-21). Skornya <strong>tidak ditampilkan otomatis</strong> dan hanya dibaca oleh psikologmu untuk dibahas bersama saat sesi berlangsung.
+                    <strong className="text-humind-ink">Persiapan sesi:</strong> Setelah pembayaran dikonfirmasi, sesi langsung terjadwal di <em>Jadwal Saya</em>. Inventori awal DASS-21 nantinya juga hanya terbaca oleh psikologmu.
                   </p>
                 </div>
               )}
@@ -588,7 +653,7 @@ export default function BookingPreviewModal({
               <div className="rounded-2xl bg-humind-surface/90 border border-humind-neutral-200/70 p-4 space-y-2 text-xs">
                 <div className="flex items-center justify-between text-humind-neutral-600">
                   <span>
-                    {isCounselor ? 'Konselor' : 'Psikolog'} · {selectedMethodLabel} (
+                    {isCounselor ? 'Konselor Sebaya' : 'Psikolog'} · {selectedMethodLabel} (
                     {isConsecutiveDouble
                       ? `${COUNSELING_DURATION_MINUTES * 2} mnt langsung`
                       : `${sessionCount} × ${COUNSELING_DURATION_MINUTES} mnt`}
@@ -638,7 +703,7 @@ export default function BookingPreviewModal({
                   size="md"
                   className="flex-1"
                   disabled={!consentChecked || !selectedSlot}
-                  onClick={() => setSubmitted(true)}
+                  onClick={handleProceedToPayment}
                 >
                   Konfirmasi Slot Sesi
                 </Button>
@@ -647,56 +712,6 @@ export default function BookingPreviewModal({
                 </Button>
               </div>
             </div>
-          ) : (
-            <div className="text-center py-4 space-y-4">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-humind-primary-50 text-humind-cobalt flex items-center justify-center">
-                <CheckCircle weight="fill" className="w-7 h-7" aria-hidden="true" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="font-sans text-lg font-semibold text-humind-ink">
-                  Ringkasan jadwal siap dilanjutkan
-                </h3>
-                <p className="text-xs sm:text-sm text-humind-neutral-600 leading-relaxed max-w-sm mx-auto">
-                  Paket{' '}
-                  <strong>
-                    {isConsecutiveDouble
-                      ? `2 sesi langsung (${COUNSELING_DURATION_MINUTES * 2} menit)`
-                      : `${sessionCount} sesi ${selectedMethodLabel} (${COUNSELING_DURATION_MINUTES} menit/sesi)`}
-                  </strong>{' '}
-                  bersama {psychologist.full_name_with_title} pada{' '}
-                  <strong>
-                    {activeDate?.fullLabel}, {displayedRangeLabel} WIB
-                  </strong>
-                  {useAnonymous
-                    ? ` sebagai "${alias.trim() || 'Kawan Biru'}".`
-                    : ` sebagai "${user.fullName}".`}
-                </p>
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-humind-surface text-xs font-semibold text-humind-ink tabular-nums-clean">
-                  <span>Total: {formatRupiah(pricing.final_price_idr)}</span>
-                  {pricing.discount_percentage > 0 && (
-                    <span className="text-humind-cobalt">
-                      (Hemat {pricing.discount_percentage}%)
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-humind-neutral-500 max-w-xs mx-auto leading-relaxed">
-                  {isCounselor
-                    ? 'Saat melanjutkan ke pembayaran, slot ini dikunci sementara selama 15 menit.'
-                    : 'Setelah pembayaran, kamu akan diarahkan mengisi inventori DASS-21 singkat (hasil hanya terbaca oleh psikolog) sebelum masuk ke ruang sesi.'}
-                </p>
-              </div>
-              <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
-                <Link to="/my-schedules" onClick={onClose} className="w-full sm:w-auto">
-                  <Button variant="primary" size="md" className="w-full">
-                    Lihat Jadwal Saya
-                  </Button>
-                </Link>
-                <Button variant="outline" size="md" onClick={onClose}>
-                  Tutup
-                </Button>
-              </div>
-            </div>
-          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>

@@ -39,6 +39,7 @@ export default function PsychologistLayout() {
   const { logout } = useAuth();
   const {
     profile,
+    isCounselor,
     todaySessions,
     pendingSummaries,
     openAdminRequestsCount,
@@ -82,7 +83,7 @@ export default function PsychologistLayout() {
     },
     {
       to: '/psychologist/profile',
-      label: 'Profil & SIPP',
+      label: isCounselor ? 'Profil' : 'Profil & SIPP',
       icon: UserCircleGear,
     },
     {
@@ -119,7 +120,7 @@ export default function PsychologistLayout() {
           <HumindLogo variant="light" />
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-humind-cobalt pl-11 -mt-1">
             <ShieldCheck weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Portal Praktisi</span>
+            <span>{isCounselor ? 'Portal Konselor Sebaya' : 'Portal Praktisi'}</span>
           </span>
         </Link>
 
@@ -205,17 +206,34 @@ export default function PsychologistLayout() {
       {/* Bottom Practitioner Card */}
       <div className="p-3 border-t border-humind-neutral-100 space-y-2">
         <div className="p-3 rounded-2xl bg-humind-surface flex items-center gap-3">
-          <img
-            src={profile.avatar_url}
-            alt={profile.full_name_with_title}
-            className="w-10 h-10 rounded-xl object-cover shrink-0 ring-1 ring-humind-ink/10"
-          />
+          {profile.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt={profile.full_name_with_title}
+              className="w-10 h-10 rounded-xl object-cover object-top shrink-0 ring-1 ring-humind-ink/10 bg-white"
+            />
+          ) : (
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 ring-1 ring-humind-ink/10 ${
+                profile.avatar_tone || 'bg-humind-wellness-50 text-humind-wellness-700'
+              }`}
+              aria-hidden="true"
+            >
+              {profile.initials ||
+                (profile.full_name_with_title || 'P')
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join('')
+                  .toUpperCase()}
+            </div>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold text-humind-ink truncate">
               {profile.full_name_with_title}
             </p>
             <p className="text-[11px] font-medium text-humind-cobalt truncate">
-              {profile.sipp_number}
+              {isCounselor ? 'Konselor Sebaya' : profile.sipp_number}
             </p>
           </div>
         </div>

@@ -132,6 +132,19 @@ export function loadClientOrders(user) {
   }
 }
 
+export function saveClientOrder(user, orderRecord) {
+  const key = getOrdersStorageKey(user);
+  if (!key || !orderRecord) return orderRecord;
+  try {
+    const existing = loadClientOrders(user);
+    const next = [orderRecord, ...existing];
+    localStorage.setItem(key, JSON.stringify(next));
+    return orderRecord;
+  } catch {
+    return orderRecord;
+  }
+}
+
 export function formatOrderDate(isoDate) {
   if (!isoDate) return '-';
   try {

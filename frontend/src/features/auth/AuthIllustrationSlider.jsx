@@ -12,7 +12,7 @@ const AUTH_SLIDES = [
     alt: 'Ilustrasi editorial mahasiswa menulis jurnal dengan tenang di ruang aman bernuansa biru cobalt',
     tag: 'Ruang Aman Pikiran',
     title: 'Cerita tanpa takut dihakimi.',
-    desc: 'Semua psikolog klinis Humind terverifikasi izin praktik aktif (SIPP) dari HIMPSI dan menjunjung penuh kode etik kerahasiaan.',
+    desc: 'Pilih Konselor Sebaya atau Psikolog berizin resmi sesuai kebutuhanmu, dengan kerahasiaan yang dijaga penuh.',
   },
   {
     id: 'anonymous-mode',

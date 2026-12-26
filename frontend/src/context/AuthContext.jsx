@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { getSavedPractitionerAvatar } from '../utils/practitionerAvatars';
 
 const SESSION_KEY = 'humind_auth_session_v1';
 const USERS_KEY = 'humind_auth_users_v1';
@@ -12,6 +13,7 @@ export const SEEDED_PSYCHOLOGIST_ACCOUNTS = [
     id: 'usr-psy-01',
     psychologistId: 'psy-01',
     role: 'psychologist',
+    providerType: 'psychologist',
     fullName: 'Nadia Larasati, M.Psi., Psikolog',
     sippNumber: 'SIPP 2024-08-1123',
     avatarUrl: '/images/psychologist-session.jpg',
@@ -26,6 +28,7 @@ export const SEEDED_PSYCHOLOGIST_ACCOUNTS = [
     id: 'usr-psy-02',
     psychologistId: 'psy-02',
     role: 'psychologist',
+    providerType: 'psychologist',
     fullName: 'Dimas Satria, M.Psi., Psikolog',
     sippNumber: 'SIPP 2023-11-0982',
     avatarUrl: '/images/psychologist-dimas.jpg',
@@ -40,6 +43,7 @@ export const SEEDED_PSYCHOLOGIST_ACCOUNTS = [
     id: 'usr-psy-03',
     psychologistId: 'psy-03',
     role: 'psychologist',
+    providerType: 'psychologist',
     fullName: 'Aulia Rahma, M.Psi., Psikolog',
     sippNumber: 'SIPP 2022-04-0541',
     avatarUrl: '/images/psychologist-aulia.jpg',
@@ -49,6 +53,21 @@ export const SEEDED_PSYCHOLOGIST_ACCOUNTS = [
     isAnonymous: false,
     alias: '',
     createdAt: '2026-01-15T08:00:00.000Z',
+  },
+  {
+    id: 'usr-csl-01',
+    psychologistId: 'csl-01',
+    role: 'psychologist',
+    providerType: 'counselor',
+    fullName: 'Raka Pratama, S.Pd.',
+    sippNumber: '',
+    avatarUrl: '',
+    email: 'konselor@humind.id',
+    password: 'password123',
+    pathway: 'partner',
+    isAnonymous: false,
+    alias: '',
+    createdAt: '2026-01-20T08:00:00.000Z',
   },
 ];
 
@@ -66,6 +85,27 @@ export const SEEDED_ADMIN_ACCOUNTS = [
 ];
 
 
+export const SEEDED_CLIENT_ACCOUNTS = [
+  {
+    id: 'usr-demo',
+    role: 'client',
+    fullName: 'Nadia Putri',
+    email: 'mahasiswa@humind.id',
+    password: 'password123',
+    pathway: 'mandiri',
+    isAnonymous: true,
+    alias: 'Kawan Biru',
+    phoneNumber: '0812-3456-7890',
+    emergencyContact: {
+      name: 'Rina Wijaya',
+      relation: 'Orang Tua / Wali',
+      phone: '0813-9876-5432',
+    },
+    createdAt: '2026-10-12T08:00:00.000Z',
+    updatedAt: '2026-12-10T11:20:00.000Z',
+  },
+];
+
 const EMERGENCY_RELATIONS = [
   'Orang Tua / Wali',
   'Saudara Kandung',
@@ -81,9 +121,14 @@ function normalizeUserSession(rawUser) {
   if (!rawUser) return null;
   const role = rawUser.role || 'client';
   const rawEmergency = rawUser.emergencyContact || {};
+  const resolvedAvatarUrl =
+    role === 'psychologist' && rawUser.psychologistId
+      ? getSavedPractitionerAvatar(rawUser.psychologistId, rawUser.avatarUrl || '')
+      : rawUser.avatarUrl || '';
   return {
     ...rawUser,
     role,
+    avatarUrl: resolvedAvatarUrl || rawUser.avatarUrl || '',
     phoneNumber: rawUser.phoneNumber || '',
     emergencyContact: {
       name: rawEmergency.name || '',
@@ -242,6 +287,9 @@ const login = ({ email, password }) => {
     ) ||
     users.find(
       (u) => u.email === cleanEmail
+    ) ||
+    SEEDED_CLIENT_ACCOUNTS.find(
+      (u) => u.email === cleanEmail
     );
 
   if (!matched) {
@@ -301,8 +349,9 @@ const login = ({ email, password }) => {
       SEEDED_PSYCHOLOGIST_ACCOUNTS.find((acc) => acc.psychologistId === psychologistId) ||
       SEEDED_PSYCHOLOGIST_ACCOUNTS[0];
     const { password: _omitted, ...publicSession } = seeded;
-    setUser(publicSession);
-    return { ok: true, user: publicSession };
+    const normalized = normalizeUserSession(publicSession);
+    setUser(normalized);
+    return { ok: true, user: normalized };
   };
 
   const syncUserToRegistry = (updatedUser, patchExtra = {}) => {
@@ -356,7 +405,7 @@ const login = ({ email, password }) => {
     return { ok: true, user: updated };
   };
 
-  const updateProfile = ({ fullName, phoneNumber, isAnonymous, alias, emergencyContact }) => {
+  const updateProfile = ({ fullName, phoneNumber, isAnonymous, alias, emergencyContact, avatarUrl }) => {
     if (!user) return { ok: false, error: 'Belum masuk akun.' };
 
     const nextFullName = fullName !== undefined ? fullName.trim() : user.fullName;
@@ -401,6 +450,7 @@ const login = ({ email, password }) => {
     const updated = {
       ...user,
       fullName: nextFullName,
+      avatarUrl: avatarUrl !== undefined ? avatarUrl : user.avatarUrl,
       isAnonymous: nextIsAnonymous,
       alias: nextIsAnonymous ? nextAlias : user.alias || 'Kawan Biru',
       phoneNumber: nextPhone,
@@ -408,7 +458,9 @@ const login = ({ email, password }) => {
       updatedAt: new Date().toISOString(),
     };
     setUser(updated);
-    syncUserToRegistry(updated);
+    if (user.role !== 'psychologist') {
+      syncUserToRegistry(updated);
+    }
 
     return { ok: true, user: updated };
   };
