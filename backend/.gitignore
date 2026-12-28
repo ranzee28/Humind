@@ -20,3 +20,5 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+postman/
+README.md
