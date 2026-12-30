@@ -102,12 +102,12 @@ export default function PsychologistSummariesPage() {
     setSearchParams({ session: id }, { replace: true });
   };
 
-  const handleSubmitClientSummary = (e) => {
+  const handleSubmitClientSummary = async (e) => {
     e.preventDefault();
     if (!selectedSession) return;
     setStatusNotice({ type: '', message: '' });
 
-    const res = saveSessionSummary(selectedSession.id, {
+    const res = await saveSessionSummary(selectedSession.id, {
       key_takeaways: keyTakeaways,
       action_plan: actionPlan,
       coping_homework: copingHomework,
@@ -125,17 +125,22 @@ export default function PsychologistSummariesPage() {
     });
   };
 
-  const handleSubmitPrivateNote = (e) => {
+  const handleSubmitPrivateNote = async (e) => {
     e.preventDefault();
     if (!selectedSession) return;
     setStatusNotice({ type: '', message: '' });
 
-    savePrivateClinicalNote(selectedSession.id, {
+    const res = await savePrivateClinicalNote(selectedSession.id, {
       observation,
       clinical_hypothesis: clinicalHypothesis,
       risk_level: riskLevel,
       next_session_focus: nextSessionFocus,
     });
+
+    if (res && !res.ok) {
+      setStatusNotice({ type: 'error', message: res.error });
+      return;
+    }
 
     setStatusNotice({
       type: 'success',

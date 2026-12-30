@@ -35,16 +35,14 @@ import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
 import { EMERGENCY_HOTLINES } from '../../components/layout/EmergencyBanner';
 import {
-  MOCK_PSYCHOLOGISTS,
-  MOCK_COUNSELORS,
   SPECIALTIES,
   getTierPricing,
   getExperienceTier,
   getTierPath,
   getPractitionerProfilePath,
   formatRupiah,
-  getNextAvailableSlotLabel,
 } from '../../data/specialties';
+import { catalogApi, mapBackendPractitioner } from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -378,17 +376,36 @@ export default function ServiceGuidePage() {
     navigate(query ? `${basePath}?${query}` : basePath);
   };
 
+  const [practitioners, setPractitioners] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    catalogApi
+      .getPractitioners()
+      .then((res) => {
+        if (!active) return;
+        setPractitioners(Array.isArray(res?.data) ? res.data.map(mapBackendPractitioner) : []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Matching practitioners preview for the result screen
   const suggestedPractitioners = useMemo(() => {
     if (!result?.recommendedTier) return [];
-    const pool =
-      result.recommendedTier === 'psychologist' ? MOCK_PSYCHOLOGISTS : MOCK_COUNSELORS;
+    const pool = practitioners.filter((p) =>
+      result.recommendedTier === 'psychologist'
+        ? p.provider_type !== 'counselor'
+        : p.provider_type === 'counselor'
+    );
     if (result.specialtySlug) {
       const exact = pool.filter((p) => p.specialty_slugs.includes(result.specialtySlug));
       if (exact.length > 0) return exact.slice(0, 2);
     }
     return pool.slice(0, 2);
-  }, [result]);
+  }, [result, practitioners]);
 
   return (
     <div className="bg-white min-h-[calc(100dvh-80px)] pb-20">
@@ -919,7 +936,7 @@ export default function ServiceGuidePage() {
                                   className="w-3.5 h-3.5 text-humind-cobalt"
                                   aria-hidden="true"
                                 />
-                                <span>{getNextAvailableSlotLabel(person.id)}</span>
+                                <span>Lihat jadwal tersedia</span>
                               </span>
                               <span className="font-bold text-humind-ink tabular-nums-clean">
                                 {formatRupiah(tierPrice)} / sesi

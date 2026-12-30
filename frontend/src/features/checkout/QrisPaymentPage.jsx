@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
+  ArrowClockwise,
   CheckCircle,
   ClipboardText,
   Clock,
@@ -10,21 +11,18 @@ import {
   QrCode,
   ShieldCheck,
   SpinnerGap,
+  WarningCircle,
 } from '@phosphor-icons/react';
 import Button from '../../components/common/Button';
 import { useAuth } from '../../context/AuthContext';
-import {
-  COUNSELING_DURATION_MINUTES,
-  formatRupiah,
-} from '../../data/specialties';
-import { saveClientOrder } from '../../utils/clientOrders';
-import { saveClientSession } from '../../utils/clientSessions';
+import { formatRupiah } from '../../data/specialties';
 import {
   loadPendingCheckout,
   clearPendingCheckout,
   getRemainingHoldSeconds,
   formatCountdownParts,
 } from '../../utils/pendingCheckout';
+import { paymentApi } from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -32,7 +30,10 @@ export default function QrisPaymentPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [draft] = useState(() => loadPendingCheckout());
-  const [isPaying, setIsPaying] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState('pending'); // 'pending' | 'paid' | 'expired' | 'failed'
   const [confirmed, setConfirmed] = useState(null);
   const [remainingSeconds, setRemainingSeconds] = useState(() =>
     getRemainingHoldSeconds(draft?.expiresAtIso)
@@ -49,6 +50,80 @@ export default function QrisPaymentPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [draft?.expiresAtIso, confirmed]);
+
+  const markConfirmed = useCallback(() => {
+    if (!draft) return;
+    const totalPrice = draft?.pricing?.final_price_idr || 0;
+    clearPendingCheckout();
+    setPaymentStatus('paid');
+    setConfirmed({
+      sessionId: draft.sessionId,
+      isPsychologist: draft.practitioner?.provider_type !== 'counselor',
+      orderNumber: draft.orderNumber,
+      invoiceRef: draft.invoiceRef,
+      practitionerName: draft.practitioner?.full_name_with_title,
+      dateFullLabel: draft.dateFullLabel,
+      displayedRangeLabel: draft.displayedRangeLabel,
+      clientDisplayName: draft.clientDisplayName,
+      totalPrice,
+    });
+  }, [draft]);
+
+  const pollPaymentStatus = useCallback(
+    async ({ manual = false } = {}) => {
+      if (!draft?.transactionId || confirmed) return;
+      if (manual) {
+        setIsChecking(true);
+        setStatusError('');
+      }
+      try {
+        const res = await paymentApi.getTransaction(draft.transactionId);
+        const trx = res?.data;
+        const st = trx?.payment_status || 'pending';
+        setPaymentStatus(st);
+        if (st === 'paid') {
+          markConfirmed();
+        } else if (manual && st === 'pending') {
+          setStatusError('Pembayaran belum diterima. Jika sudah scan QRIS, tunggu beberapa detik lalu cek ulang.');
+        }
+      } catch (err) {
+        if (manual) {
+          setStatusError(err?.message || 'Gagal memeriksa status pembayaran.');
+        }
+      } finally {
+        if (manual) setIsChecking(false);
+      }
+    },
+    [draft?.transactionId, confirmed, markConfirmed]
+  );
+
+  // Polling otomatis setiap 4 detik selama status masih pending
+  useEffect(() => {
+    if (!draft?.transactionId || confirmed || paymentStatus !== 'pending') return undefined;
+    const interval = window.setInterval(() => {
+      if (getRemainingHoldSeconds(draft.expiresAtIso) <= 0) return;
+      pollPaymentStatus({ manual: false });
+    }, 4000);
+    return () => window.clearInterval(interval);
+  }, [draft?.transactionId, draft?.expiresAtIso, confirmed, paymentStatus, pollPaymentStatus]);
+
+  const handleSimulateMockPaid = async () => {
+    if (!draft?.invoiceRef || isSimulating || !user) return;
+    setIsSimulating(true);
+    setStatusError('');
+    try {
+      await paymentApi.simulateMockPaid({
+        payment_gateway_ref: draft.invoiceRef,
+        status: 'paid',
+      });
+      await pollPaymentStatus({ manual: false });
+      markConfirmed();
+    } catch (err) {
+      setStatusError(err?.message || 'Gagal menyimulasikan pembayaran.');
+    } finally {
+      setIsSimulating(false);
+    }
+  };
 
   if (!draft && !confirmed) {
     return (
@@ -79,88 +154,11 @@ export default function QrisPaymentPage() {
 
   const time = formatCountdownParts(remainingSeconds);
   const totalPrice = draft?.pricing?.final_price_idr || confirmed?.totalPrice || 0;
-  const isExpired = !confirmed && remainingSeconds <= 0;
-
-  const handleSimulateQrisPaid = () => {
-    if (!draft || !user || isPaying || isExpired) return;
-    setIsPaying(true);
-
-    window.setTimeout(() => {
-      const nowIso = new Date().toISOString();
-      const orderId = `ord-${Date.now()}`;
-
-      const orderRecord = {
-        id: orderId,
-        order_number: draft.orderNumber,
-        user_id: user.id,
-        package_method: draft.selectedMethod,
-        session_count: draft.sessionCount,
-        duration_minutes: COUNSELING_DURATION_MINUTES,
-        total_sessions: draft.sessionCount,
-        used_sessions: 0,
-        remaining_sessions: draft.sessionCount,
-        order_status: 'paid',
-        psychologist_name: draft.practitioner?.full_name_with_title,
-        psychologist_sipp: draft.credentialSummary,
-        identity_mode: draft.useAnonymous ? 'anonymous' : 'real_name',
-        client_display_name: draft.clientDisplayName,
-        created_at: nowIso,
-        transaction: {
-          id: `trx-${Date.now()}`,
-          payment_gateway_ref: draft.invoiceRef,
-          payment_method: 'QRIS',
-          original_price_idr: draft.pricing?.original_price_idr || totalPrice,
-          discount_percentage: draft.pricing?.discount_percentage || 0,
-          gross_amount_idr: totalPrice,
-          payment_status: 'paid',
-          expires_at: draft.expiresAtIso,
-          paid_at: nowIso,
-        },
-      };
-
-      const sessionRecord = {
-        id: `ses-${Date.now()}`,
-        order_id: orderId,
-        order_number: draft.orderNumber,
-        session_number: 1,
-        total_sessions: draft.sessionCount,
-        scheduled_date: draft.dateIso,
-        start_time: draft.startTime,
-        end_time: draft.endTime,
-        duration_minutes: draft.totalDurationMinutes,
-        counseling_method: draft.selectedMethod,
-        identity_mode: draft.useAnonymous ? 'anonymous' : 'real_name',
-        client_display_name: draft.clientDisplayName,
-        session_status: 'scheduled',
-        practitioner: {
-          id: draft.practitioner?.id,
-          slug: draft.practitioner?.slug || draft.practitioner?.id,
-          provider_type: draft.practitioner?.provider_type,
-          full_name_with_title: draft.practitioner?.full_name_with_title,
-          avatar_url: draft.practitioner?.avatar_url || null,
-          initials: draft.practitioner?.initials || '',
-        },
-        session_summary: null,
-      };
-
-      saveClientOrder(user, orderRecord);
-      saveClientSession(user, sessionRecord);
-      clearPendingCheckout();
-
-      setConfirmed({
-        sessionId: sessionRecord.id,
-        isPsychologist: draft.practitioner?.provider_type !== 'counselor',
-        orderNumber: draft.orderNumber,
-        invoiceRef: draft.invoiceRef,
-        practitionerName: draft.practitioner?.full_name_with_title,
-        dateFullLabel: draft.dateFullLabel,
-        displayedRangeLabel: draft.displayedRangeLabel,
-        clientDisplayName: draft.clientDisplayName,
-        totalPrice,
-      });
-      setIsPaying(false);
-    }, 650);
-  };
+  const isExpired =
+    !confirmed && (remainingSeconds <= 0 || paymentStatus === 'expired' || paymentStatus === 'failed');
+  const isMockProvider = draft?.paymentProvider === 'mock';
+  const qrImageUrl =
+    draft?.paymentUrl && /^https?:\/\//i.test(draft.paymentUrl) ? draft.paymentUrl : null;
 
   if (confirmed) {
     return (
@@ -178,48 +176,58 @@ export default function QrisPaymentPage() {
 
             <div className="space-y-2">
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-humind-ink">
-                Pembayaran berhasil!
+                Pembayaran Berhasil!
               </h1>
               <p className="text-sm text-humind-neutral-600 leading-relaxed max-w-md mx-auto">
-                Sesi bersama <strong>{confirmed.practitionerName}</strong> pada{' '}
-                <strong>
-                  {confirmed.dateFullLabel}, {confirmed.displayedRangeLabel} WIB
-                </strong>{' '}
-                sudah resmi terjadwal sebagai &ldquo;{confirmed.clientDisplayName}&rdquo;.
+                Sesi konselingmu bersama{' '}
+                <strong className="text-humind-ink">{confirmed.practitionerName}</strong>{' '}
+                telah resmi terjadwal.
               </p>
             </div>
 
-            <div className="rounded-2xl bg-humind-surface/80 border border-humind-neutral-200/70 p-4 text-left space-y-2 text-xs sm:text-sm tabular-nums-clean">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-humind-neutral-500">Nomor Order</span>
-                <span className="font-semibold text-humind-ink">{confirmed.orderNumber}</span>
+            <div className="rounded-2xl bg-humind-surface/75 border border-humind-neutral-200/70 p-4 text-left space-y-2 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-humind-neutral-500">Kode Pesanan</span>
+                <span className="font-semibold text-humind-ink tabular-nums-clean">
+                  {confirmed.orderNumber}
+                </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-humind-neutral-500">Invoice</span>
-                <span className="font-medium text-humind-ink">{confirmed.invoiceRef}</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-humind-neutral-500">Jadwal Sesi</span>
+                <span className="font-semibold text-humind-ink text-right">
+                  {confirmed.dateFullLabel} · {confirmed.displayedRangeLabel} WIB
+                </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-humind-neutral-500">Metode Bayar</span>
-                <span className="font-medium text-humind-ink">QRIS (Midtrans)</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-humind-neutral-500">Nama di Ruang Sesi</span>
+                <span className="font-semibold text-humind-ink">
+                  {confirmed.clientDisplayName}
+                </span>
               </div>
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-humind-neutral-200/80">
-                <span className="font-semibold text-humind-ink">Total Dibayar</span>
-                <span className="font-bold text-humind-cobalt">
+              <div className="flex justify-between gap-2 pt-2 border-t border-humind-neutral-200/70">
+                <span className="text-humind-neutral-500">Total Dibayar (QRIS)</span>
+                <span className="font-bold text-humind-cobalt tabular-nums-clean">
                   {formatRupiah(confirmed.totalPrice)}
                 </span>
               </div>
             </div>
 
-            {confirmed.isPsychologist ? (
+            {confirmed.isPsychologist && confirmed.sessionId ? (
               <>
-                <div className="rounded-2xl bg-humind-primary-50/75 border border-humind-primary-100 p-4 text-left space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-humind-cobalt">
-                    <ClipboardText weight="fill" className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Langkah Persiapan Sesi · DASS-21 (± 3 menit)</span>
+                <div className="rounded-2xl bg-humind-primary-50/70 border border-humind-primary-100 p-4 text-left flex items-start gap-3">
+                  <ClipboardText
+                    weight="fill"
+                    className="w-5 h-5 text-humind-cobalt shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1 text-xs leading-relaxed">
+                    <p className="font-semibold text-humind-ink">
+                      Langkah persiapan sebelum sesi (opsional, ~3 menit)
+                    </p>
+                    <p className="text-humind-neutral-600">
+                      Isi inventori singkat DASS-21 agar psikologmu punya gambaran awal kondisimu. Hasil bersifat rahasia dan tidak ditampilkan sebagai skor ke kamu.
+                    </p>
                   </div>
-                  <p className="text-xs text-humind-neutral-700 leading-relaxed">
-                    Bantu psikologmu memahami gambaran awal kondisimu sebelum sesi. Skor <strong>tidak ditampilkan otomatis</strong> dan hanya terbaca oleh psikologmu.
-                  </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-3 justify-center pt-1">
@@ -325,8 +333,9 @@ export default function QrisPaymentPage() {
                 {formatRupiah(totalPrice)}
               </p>
             </div>
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 text-[11px] font-semibold">
-              Mode Pratinjau · Midtrans
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-humind-wellness-50 text-humind-wellness-700 border border-humind-wellness-200/80 text-[11px] font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-humind-wellness-600 animate-pulse" />
+              <span>{isMockProvider ? 'Mode Mock Lokal' : 'Midtrans QRIS Aktif'}</span>
             </span>
           </div>
 
@@ -338,16 +347,36 @@ export default function QrisPaymentPage() {
               className="h-8 w-auto object-contain"
             />
 
-            <div className="w-56 h-56 rounded-3xl bg-white p-4 border-2 border-dashed border-humind-cobalt/35 flex items-center justify-center shadow-soft">
-              <QrCode weight="fill" className="w-44 h-44 text-humind-ink" aria-hidden="true" />
+            <div className="w-60 h-60 rounded-3xl bg-white p-3 border-2 border-humind-cobalt/25 flex items-center justify-center shadow-soft overflow-hidden">
+              {qrImageUrl ? (
+                <img
+                  src={qrImageUrl}
+                  alt="Kode QRIS Pembayaran Humind"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <QrCode weight="fill" className="w-44 h-44 text-humind-ink" aria-hidden="true" />
+              )}
             </div>
+
+            {statusError && (
+              <div
+                role="alert"
+                className="w-full max-w-md rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800 flex items-start gap-2 text-left"
+              >
+                <WarningCircle weight="fill" className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{statusError}</span>
+              </div>
+            )}
 
             <div className="space-y-1 max-w-sm">
               <p className="text-sm font-bold text-humind-ink">
-                QRIS Simulasi — Jangan scan untuk transfer asli
+                {isExpired
+                  ? 'Batas waktu pembayaran telah habis'
+                  : 'Scan kode QR di atas sebelum waktu habis'}
               </p>
               <p className="text-xs text-humind-neutral-600 leading-relaxed">
-                Nanti kode QR dinamis resmi dari <strong>Midtrans</strong> akan otomatis muncul di halaman ini.
+                Status pembayaran diperiksa otomatis setiap beberapa detik begitu konfirmasi diterima dari <strong>Midtrans</strong>.
               </p>
             </div>
 
@@ -366,33 +395,47 @@ export default function QrisPaymentPage() {
                 variant="primary"
                 size="lg"
                 className="flex-1"
-                disabled={isPaying || isExpired}
-                onClick={handleSimulateQrisPaid}
+                disabled={isChecking || isExpired}
+                onClick={() => pollPaymentStatus({ manual: true })}
               >
-                {isPaying ? (
+                {isChecking ? (
                   <span className="inline-flex items-center gap-2">
                     <SpinnerGap weight="bold" className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Memverifikasi pembayaran...</span>
+                    <span>Memeriksa status...</span>
                   </span>
                 ) : isExpired ? (
                   'Waktu Pembayaran Habis'
                 ) : (
-                  'Simulasikan Pembayaran Berhasil'
+                  <span className="inline-flex items-center gap-2">
+                    <ArrowClockwise weight="bold" className="w-4 h-4" aria-hidden="true" />
+                    <span>Cek Status Pembayaran</span>
+                  </span>
                 )}
               </Button>
+
+              {isMockProvider && !isExpired && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  disabled={isSimulating}
+                  onClick={handleSimulateMockPaid}
+                >
+                  {isSimulating ? 'Memproses...' : 'Simulasikan Lunas'}
+                </Button>
+              )}
+
               <Button
                 variant="outline"
                 size="lg"
-                disabled={isPaying}
                 onClick={() => navigate('/pembayaran/ringkasan')}
               >
-                Batal
+                Kembali
               </Button>
             </div>
 
             <div className="inline-flex items-center gap-1.5 text-[11px] text-humind-neutral-500">
               <ShieldCheck weight="fill" className="w-4 h-4 text-humind-cobalt" aria-hidden="true" />
-              <span>Terverifikasi otomatis melalui <strong>Midtrans</strong></span>
+              <span>Terverifikasi otomatis melalui webhook <strong>Midtrans</strong></span>
             </div>
           </div>
         </motion.div>

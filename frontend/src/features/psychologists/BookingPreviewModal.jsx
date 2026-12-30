@@ -30,10 +30,14 @@ import {
   formatPractitionerLicenses,
   formatRupiah,
   formatSlotTime,
-  getUpcomingDates,
-  getSlotsForPsychologistOnDate,
-  getNextAvailableSlotLabel,
 } from '../../data/specialties';
+import {
+  bookingApi,
+  catalogApi,
+  findMatchingPackage,
+  getFirstAvailableSlotLabelFromDates,
+  mapBackendSlotsToUpcomingDates,
+} from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -101,49 +105,66 @@ export default function BookingPreviewModal({
   const [useAnonymous, setUseAnonymous] = useState(user?.isAnonymous ?? true);
   const [alias, setAlias] = useState(user?.alias || '');
   const [consentChecked, setConsentChecked] = useState(false);
+  const [upcomingDates, setUpcomingDates] = useState([]);
+  const [packages, setPackages] = useState([]);
+  const [isLoadingSlots, setIsLoadingSlots] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
+  useEffect(() => {
+    if (!psychologist?.id) return undefined;
+    let active = true;
+    setIsLoadingSlots(true);
+    setSubmitError('');
 
-  const upcomingDates = useMemo(() => {
-    if (!psychologist) return [];
-    const now = new Date();
-    return getUpcomingDates(7, now).map((dateItem) => {
-      const slots = getSlotsForPsychologistOnDate(psychologist.id, dateItem, now);
-      return {
-        ...dateItem,
-        slots,
-        availableCount: slots.filter((s) => s.status === 'available').length,
-      };
-    });
-  }, [psychologist]);
+    Promise.all([
+      catalogApi.getPractitionerSlots(psychologist.id, { days: 7 }),
+      catalogApi.getPackages(),
+    ])
+      .then(([slotsRes, pkgRes]) => {
+        if (!active) return;
+        const dates = mapBackendSlotsToUpcomingDates(slotsRes?.data?.dates || []);
+        setUpcomingDates(dates);
+        setPackages(Array.isArray(pkgRes?.data) ? pkgRes.data : []);
+
+        const matchedInitialDate = initialDateIso
+          ? dates.find((d) => d.isoDate === initialDateIso)
+          : null;
+        const targetDate =
+          matchedInitialDate || dates.find((d) => d.availableCount > 0) || dates[0];
+
+        if (targetDate) {
+          setSelectedDateIso(targetDate.isoDate);
+          const matchedSlot = initialSlotId
+            ? targetDate.slots.find((s) => s.id === initialSlotId && s.status === 'available')
+            : null;
+          const firstOpenSlot =
+            matchedSlot || targetDate.slots.find((s) => s.status === 'available');
+          setSelectedSlotId(firstOpenSlot?.id || null);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setSubmitError(err?.message || 'Gagal memuat jadwal dan paket dari server.');
+      })
+      .finally(() => {
+        if (active) setIsLoadingSlots(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [psychologist?.id, initialDateIso, initialSlotId]);
 
   useEffect(() => {
     if (!psychologist) return;
-    setSelectedMethod(psychologist.methods[0]);
+    setSelectedMethod(psychologist.methods?.[0] || 'chat');
     setSessionCount(1);
     setTwoSessionMode('consecutive');
     setUseAnonymous(user?.isAnonymous ?? true);
     setAlias(user?.alias || '');
     setConsentChecked(false);
-
-
-    const matchedInitialDate = initialDateIso
-      ? upcomingDates.find((d) => d.isoDate === initialDateIso)
-      : null;
-
-    const targetDate =
-      matchedInitialDate ||
-      upcomingDates.find((d) => d.availableCount > 0) ||
-      upcomingDates[0];
-
-    if (targetDate) {
-      setSelectedDateIso(targetDate.isoDate);
-      const matchedSlot = initialSlotId
-        ? targetDate.slots.find((s) => s.id === initialSlotId && s.status === 'available')
-        : null;
-      const firstOpenSlot =
-        matchedSlot || targetDate.slots.find((s) => s.status === 'available');
-      setSelectedSlotId(firstOpenSlot?.id || null);
-    }
+    setSubmitError('');
 
     const onKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -154,7 +175,7 @@ export default function BookingPreviewModal({
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = '';
     };
-  }, [psychologist, user, upcomingDates, initialDateIso, initialSlotId, onClose]);
+  }, [psychologist, user, onClose]);
 
   if (!psychologist || !user) return null;
 
@@ -193,49 +214,102 @@ export default function BookingPreviewModal({
     setSelectedSlotId(firstOpen?.id || null);
   };
 
-  const handleProceedToPayment = () => {
-    if (!consentChecked || !selectedSlot || !activeDate) return;
-    const refs = generateOrderRefs();
-    const totalDurationMinutes = isConsecutiveDouble
-      ? COUNSELING_DURATION_MINUTES * 2
-      : COUNSELING_DURATION_MINUTES;
-    const endTime = addMinutesToTimeStr(selectedSlot.start_time, totalDurationMinutes).replace(
-      '.',
-      ':'
-    );
-    const clientDisplayName = useAnonymous
-      ? alias.trim() || 'Kawan Biru'
-      : user.fullName;
+  const handleProceedToPayment = async () => {
+    if (!consentChecked || !selectedSlot || !activeDate || isSubmitting) return;
+    setSubmitError('');
 
-    savePendingCheckout({
-      orderNumber: refs.orderNumber,
-      invoiceRef: refs.invoiceRef,
-      expiresAtIso: new Date(Date.now() + CHECKOUT_HOLD_SECONDS * 1000).toISOString(),
-      selectedMethod,
+    const matchedPkg = findMatchingPackage(packages, {
+      practitioner: psychologist,
+      method: selectedMethod,
       sessionCount,
-      isConsecutiveDouble,
-      totalDurationMinutes,
-      dateIso: activeDate.isoDate,
-      dateFullLabel: activeDate.fullLabel,
-      startTime: selectedSlot.start_time,
-      endTime,
-      displayedRangeLabel,
-      useAnonymous,
-      clientDisplayName,
-      credentialSummary,
-      pricing,
-      practitioner: {
-        id: psychologist.id,
-        slug: psychologist.slug || psychologist.id,
-        provider_type: psychologist.provider_type,
-        full_name_with_title: psychologist.full_name_with_title,
-        avatar_url: psychologist.avatar_url || null,
-        initials: psychologist.initials || '',
-      },
     });
 
-    onClose();
-    navigate('/pembayaran/ringkasan');
+    if (!matchedPkg?.id) {
+      setSubmitError('Paket layanan belum tersedia di server. Silakan muat ulang halaman.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await bookingApi.createOrder({
+        package_id: matchedPkg.id,
+        psychologist_id: psychologist.id,
+        scheduled_date: activeDate.isoDate,
+        start_time: selectedSlot.start_time,
+        identity_mode: useAnonymous ? 'anonymous' : 'real_name',
+        alias_name: useAnonymous ? alias.trim() || 'Kawan Biru' : undefined,
+        informed_consent_accepted: true,
+      });
+
+      const orderData = res?.data?.order;
+      const sessionData = res?.data?.session;
+      const lockExpiresAt =
+        res?.data?.lock_expires_at ||
+        new Date(Date.now() + CHECKOUT_HOLD_SECONDS * 1000).toISOString();
+
+      const totalDurationMinutes = isConsecutiveDouble
+        ? COUNSELING_DURATION_MINUTES * 2
+        : COUNSELING_DURATION_MINUTES;
+      const endTime =
+        String(sessionData?.end_time || '').slice(0, 5) ||
+        addMinutesToTimeStr(selectedSlot.start_time, totalDurationMinutes).replace('.', ':');
+      const clientDisplayName =
+        sessionData?.client_display_name ||
+        (useAnonymous ? alias.trim() || 'Kawan Biru' : user.fullName);
+
+      const resolvedPricing = orderData?.package
+        ? {
+            ...pricing,
+            original_price_idr: Number(orderData.package.original_price_idr),
+            discount_percentage: Number(orderData.package.discount_percentage),
+            discount_amount_idr:
+              Number(orderData.package.original_price_idr) -
+              Number(orderData.package.final_price_idr),
+            final_price_idr: Number(orderData.package.final_price_idr),
+            price_per_session_idr: Math.round(
+              Number(orderData.package.final_price_idr) / Number(orderData.package.session_count || 1)
+            ),
+          }
+        : pricing;
+
+      const refs = generateOrderRefs();
+      savePendingCheckout({
+        orderId: orderData?.id || null,
+        sessionId: sessionData?.id || null,
+        packageId: matchedPkg.id,
+        orderNumber: orderData?.order_number || refs.orderNumber,
+        invoiceRef: refs.invoiceRef,
+        expiresAtIso: lockExpiresAt,
+        selectedMethod,
+        sessionCount,
+        isConsecutiveDouble,
+        totalDurationMinutes,
+        dateIso: activeDate.isoDate,
+        dateFullLabel: activeDate.fullLabel,
+        startTime: selectedSlot.start_time,
+        endTime,
+        displayedRangeLabel,
+        useAnonymous,
+        clientDisplayName,
+        credentialSummary,
+        pricing: resolvedPricing,
+        practitioner: {
+          id: psychologist.id,
+          slug: psychologist.slug || psychologist.id,
+          provider_type: psychologist.provider_type,
+          full_name_with_title: psychologist.full_name_with_title,
+          avatar_url: psychologist.avatar_url || null,
+          initials: psychologist.initials || '',
+        },
+      });
+
+      onClose();
+      navigate('/pembayaran/ringkasan');
+    } catch (err) {
+      setSubmitError(err?.message || 'Gagal mengunci slot sesi. Silakan pilih slot lain.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -284,7 +358,9 @@ export default function BookingPreviewModal({
                     </h2>
                     <p className="text-xs text-humind-neutral-500 mt-0.5 tabular-nums-clean">
                       {credentialSummary ? `${credentialSummary} · ` : ''}
-                      {getNextAvailableSlotLabel(psychologist.id)}
+                      {isLoadingSlots
+                        ? 'Memuat jadwal...'
+                        : getFirstAvailableSlotLabelFromDates(upcomingDates)}
                     </p>
                   </div>
                 </div>
@@ -697,17 +773,26 @@ export default function BookingPreviewModal({
                 </div>
               </div>
 
+              {submitError && (
+                <div
+                  role="alert"
+                  className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700"
+                >
+                  {submitError}
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <Button
                   variant="primary"
                   size="md"
                   className="flex-1"
-                  disabled={!consentChecked || !selectedSlot}
+                  disabled={!consentChecked || !selectedSlot || isSubmitting || isLoadingSlots}
                   onClick={handleProceedToPayment}
                 >
-                  Konfirmasi Slot Sesi
+                  {isSubmitting ? 'Mengunci slot sesi...' : 'Konfirmasi Slot Sesi'}
                 </Button>
-                <Button variant="outline" size="md" onClick={onClose}>
+                <Button variant="outline" size="md" onClick={onClose} disabled={isSubmitting}>
                   Batal
                 </Button>
               </div>

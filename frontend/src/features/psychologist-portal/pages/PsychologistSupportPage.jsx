@@ -132,11 +132,11 @@ export default function PsychologistSupportPage() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setNotice({ type: '', text: '' });
 
-    const res = submitAdminRequest({
+    const res = await submitAdminRequest({
       topic: currentTopicMeta.id,
       topicLabel: currentTopicMeta.label,
       subject,
@@ -152,7 +152,7 @@ export default function PsychologistSupportPage() {
     setMessage('');
     setNotice({
       type: 'success',
-      text: `Permintaan berhasil dikirim (${res.ticket.ticket_number}). Tim Admin Humind akan menindaklanjuti pada jam operasional.`,
+      text: `Permintaan berhasil dikirim (${res.ticket?.ticket_number || 'OK'}). Tim Admin Humind akan menindaklanjuti pada jam operasional.`,
     });
   };
 

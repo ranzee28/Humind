@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { initialUsers } from '../data/usersData';
+import React, { useEffect, useMemo, useState } from 'react';
+import { adminApi } from '../../../lib/humindApi';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -63,7 +63,7 @@ function UserModal({ title, onClose, children }) {
 }
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState(initialUsers);
+  const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -72,6 +72,31 @@ export default function AdminUsersPage() {
   const [modal, setModal] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .listClients({ page: 1, limit: 100 })
+      .then((res) => {
+        if (!active) return;
+        const items = res?.data?.items || [];
+        setUsers(
+          items.map((c) => ({
+            id: c.id,
+            name: c.legal_full_name || c.alias_name || c.email,
+            email: c.email,
+            phone: c.phone_number || '-',
+            role: 'client',
+            status: c.is_suspended ? 'inactive' : 'active',
+            joinedAt: String(c.created_at || '').slice(0, 10) || '-',
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
@@ -170,17 +195,26 @@ export default function AdminUsersPage() {
     setSelectedUser(null);
   };
 
-  const toggleStatus = (user) => {
-    setUsers((previous) =>
-      previous.map((item) =>
-        item.id === user.id
-          ? {
-              ...item,
-              status: item.status === 'active' ? 'inactive' : 'active',
-            }
-          : item
-      )
-    );
+  const toggleStatus = async (user) => {
+    const nextSuspended = user.status === 'active';
+    try {
+      await adminApi.suspendClient(user.id, {
+        is_suspended: nextSuspended,
+        reason: nextSuspended ? 'Dinonaktifkan dari Admin Panel.' : undefined,
+      });
+      setUsers((previous) =>
+        previous.map((item) =>
+          item.id === user.id
+            ? {
+                ...item,
+                status: nextSuspended ? 'inactive' : 'active',
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      alert(err?.message || 'Gagal mengubah status pengguna.');
+    }
   };
 
   const deleteUser = (user) => {

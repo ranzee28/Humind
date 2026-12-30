@@ -46,10 +46,10 @@ export default function PsychologistSchedulesPage() {
   const selectedDayMeta = DAY_OF_WEEK_LIST.find((d) => d.value === selectedDay);
   const previewEndTime = computeEndTime(newStartTime);
 
-  const handleAddSlot = (e) => {
+  const handleAddSlot = async (e) => {
     e.preventDefault();
     setFeedback({ type: '', message: '' });
-    const res = addScheduleSlot(selectedDay, newStartTime);
+    const res = await addScheduleSlot(selectedDay, newStartTime);
     if (!res.ok) {
       setFeedback({ type: 'error', message: res.error });
       return;
@@ -60,9 +60,9 @@ export default function PsychologistSchedulesPage() {
     });
   };
 
-  const handleToggleSlot = (slotId) => {
+  const handleToggleSlot = async (slotId) => {
     setFeedback({ type: '', message: '' });
-    const res = toggleScheduleSlot(slotId);
+    const res = await toggleScheduleSlot(slotId);
     if (!res.ok) {
       setFeedback({ type: 'error', message: res.error });
     }

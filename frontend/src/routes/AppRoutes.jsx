@@ -21,6 +21,8 @@ const GroundingPage = lazy(() => import('../features/wellness/GroundingPage'));
 const MySchedulesPage = lazy(() => import('../features/schedules/MySchedulesPage'));
 const ClientAccountPage = lazy(() => import('../features/account/ClientAccountPage'));
 const AuthPage = lazy(() => import('../features/auth/AuthPage'));
+const ForgotPasswordPage = lazy(() => import('../features/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../features/auth/ResetPasswordPage'));
 const AboutPage = lazy(() => import('../features/about/AboutPage'));
 
 // Admin Panel (Role: 'admin')
@@ -114,8 +116,12 @@ function RouteFallback() {
 }
 
 function RequireRole({ allowedRoles, children, notice }) {
-  const { isAuthenticated, role } = useAuth();
+  const { isAuthenticated, isHydrating, role } = useAuth();
   const location = useLocation();
+
+  if (isHydrating) {
+    return <RouteFallback />;
+  }
 
   if (!isAuthenticated) {
     return (
@@ -170,6 +176,8 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/login" element={<AuthPage initialMode="login" />} />
         <Route path="/register" element={<AuthPage initialMode="register" />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
 {/* Admin Panel (Role: 'admin') */}
 <Route

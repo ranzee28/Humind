@@ -202,7 +202,7 @@ export default function PsychologistProfilePage() {
     });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setSavedNotice('');
     setErrorNotice('');
@@ -224,7 +224,7 @@ export default function PsychologistProfilePage() {
 
     const finalCustom = hasOtherApproach ? customApproach.trim() : '';
 
-    updateProfile({
+    const res = await updateProfile({
       avatar_url: avatarUrl,
       approach: formatApproachesLabel(approachSlugs, finalCustom, ''),
       approach_slugs: approachSlugs,
@@ -233,6 +233,11 @@ export default function PsychologistProfilePage() {
       supported_methods: supportedMethods,
       specialty_slugs: specialtySlugs,
     });
+
+    if (!res?.ok) {
+      setErrorNotice(res?.error || 'Gagal menyimpan perubahan profil.');
+      return;
+    }
 
     setSavedNotice('Perubahan profil faktual berhasil disimpan.');
   };

@@ -20,6 +20,7 @@ export default function IdentityModal({ isOpen, onClose }) {
   const [alias, setAlias] = useState(user?.alias || 'Kawan Biru');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !user) return;
@@ -48,8 +49,9 @@ export default function IdentityModal({ isOpen, onClose }) {
     setError('');
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (isAnonymous) {
       const validationError = validateAlias(alias);
       if (validationError) {
@@ -58,16 +60,21 @@ export default function IdentityModal({ isOpen, onClose }) {
       }
     }
 
-    const res = updateIdentity({ isAnonymous, alias });
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
+    setIsSaving(true);
+    try {
+      const res = await updateIdentity({ isAnonymous, alias });
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
 
-    setSaved(true);
-    setTimeout(() => {
-      onClose();
-    }, 850);
+      setSaved(true);
+      setTimeout(() => {
+        onClose();
+      }, 850);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const previewName = isAnonymous ? alias.trim() || 'Kawan Biru' : user.fullName;
@@ -211,12 +218,14 @@ export default function IdentityModal({ isOpen, onClose }) {
               </div>
 
               <div className="flex items-center gap-2.5 pt-1">
-                <Button type="submit" variant="ink" size="md" className="flex-1">
+                <Button type="submit" variant="ink" size="md" className="flex-1" disabled={isSaving}>
                   {saved ? (
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle weight="bold" className="w-4 h-4 text-humind-lime" />
                       <span>Tersimpan</span>
                     </span>
+                  ) : isSaving ? (
+                    'Menyimpan...'
                   ) : (
                     'Simpan Perubahan'
                   )}

@@ -26,18 +26,19 @@ import {
   SPECIALTIES,
   COUNSELING_DURATION_MINUTES,
   MIN_LEAD_TIME_HOURS,
-  findPractitionerBySlugOrId,
   formatPractitionerLicenses,
-  getReviewsByPractitionerId,
   getTierPricing,
   getExperienceTier,
   getExperienceLabel,
   getTierPath,
   getPractitionerProfilePath,
   formatRupiah,
-  getUpcomingDates,
-  getSlotsForPsychologistOnDate,
 } from '../../data/specialties';
+import {
+  catalogApi,
+  mapBackendPractitioner,
+  mapBackendSlotsToUpcomingDates,
+} from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -63,14 +64,18 @@ function groupSlotsByTimeOfDay(slots) {
 }
 
 function formatReviewDate(isoDate) {
+  if (!isoDate) return '';
   try {
+    const safeDate = String(isoDate).includes('T')
+      ? new Date(isoDate)
+      : new Date(`${isoDate}T00:00:00`);
     return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
-    }).format(new Date(`${isoDate}T00:00:00`));
+    }).format(safeDate);
   } catch {
-    return isoDate;
+    return String(isoDate);
   }
 }
 
@@ -188,10 +193,10 @@ export default function PractitionerProfilePage({ expectedTier = null }) {
   const location = useLocation();
   const { user, isAuthenticated, isPsychologist } = useAuth();
 
-  const practitioner = useMemo(
-    () => findPractitionerBySlugOrId(practitionerId),
-    [practitionerId]
-  );
+  const [practitioner, setPractitioner] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [reviews, setReviews] = useState([]);
+  const [upcomingDates, setUpcomingDates] = useState([]);
 
   const [bioExpanded, setBioExpanded] = useState(false);
   const [showAllTopics, setShowAllTopics] = useState(false);
@@ -202,24 +207,47 @@ export default function PractitionerProfilePage({ expectedTier = null }) {
   const [isReviewsOpen, setIsReviewsOpen] = useState(false);
   const [isApproachInfoOpen, setIsApproachInfoOpen] = useState(false);
 
-  const reviews = useMemo(
-    () => getReviewsByPractitionerId(practitioner?.id),
-    [practitioner]
-  );
-  const previewReviews = reviews.slice(0, 2);
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setPractitioner(null);
+    setReviews([]);
+    setUpcomingDates([]);
 
-  const upcomingDates = useMemo(() => {
-    if (!practitioner) return [];
-    const now = new Date();
-    return getUpcomingDates(7, now).map((dateItem) => {
-      const slots = getSlotsForPsychologistOnDate(practitioner.id, dateItem, now);
-      return {
-        ...dateItem,
-        slots,
-        availableCount: slots.filter((s) => s.status === 'available').length,
-      };
-    });
-  }, [practitioner]);
+    catalogApi
+      .getPractitionerDetail(practitionerId)
+      .then(async (res) => {
+        if (!active) return;
+        const mapped = mapBackendPractitioner(res?.data);
+        setPractitioner(mapped);
+        if (!mapped?.id) return;
+
+        const [slotsRes, reviewsRes] = await Promise.allSettled([
+          catalogApi.getPractitionerSlots(mapped.id, { days: 7 }),
+          catalogApi.getPractitionerReviews(mapped.id),
+        ]);
+
+        if (!active) return;
+        if (slotsRes.status === 'fulfilled') {
+          setUpcomingDates(mapBackendSlotsToUpcomingDates(slotsRes.value?.data?.dates || []));
+        }
+        if (reviewsRes.status === 'fulfilled') {
+          setReviews(Array.isArray(reviewsRes.value?.data) ? reviewsRes.value.data : []);
+        }
+      })
+      .catch(() => {
+        if (active) setPractitioner(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [practitionerId]);
+
+  const previewReviews = reviews.slice(0, 2);
 
   // Nearest 4 open slots across the 7-day window (for "Jadwal Tercepat" row)
   const quickestSlots = useMemo(() => {
@@ -264,6 +292,20 @@ export default function PractitionerProfilePage({ expectedTier = null }) {
       navigate(location.pathname, { replace: true, state: null });
     }
   }, [isAuthenticated, location.state, location.pathname, navigate, practitioner]);
+
+  if (isLoading) {
+    return (
+      <div className="bg-white py-16 px-4">
+        <div className="max-w-[1200px] mx-auto space-y-6 animate-pulse">
+          <div className="h-5 w-40 rounded-full bg-humind-neutral-100" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-7 h-96 rounded-[28px] bg-humind-surface" />
+            <div className="lg:col-span-5 h-96 rounded-[28px] bg-humind-surface" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!practitioner) {
     return (

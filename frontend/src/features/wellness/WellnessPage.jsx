@@ -27,6 +27,7 @@ import {
   formatMoodDateTime,
   normalizeMoodLog,
 } from '../../utils/moodStorage';
+import { moodApi } from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -111,10 +112,29 @@ export default function WellnessPage() {
 
   // Reload isolated mood history whenever active account changes
   useEffect(() => {
-    setLogs(loadMoodLogs(user));
+    let active = true;
     setGuestCount(user?.id ? getGuestMoodLogs().length : 0);
     setHasCheckedIn(false);
-  }, [user?.id]);
+
+    if (user?.id && isClient) {
+      moodApi
+        .list()
+        .then((res) => {
+          if (!active) return;
+          const rows = Array.isArray(res?.data) ? res.data.map(normalizeMoodLog) : [];
+          setLogs(rows);
+        })
+        .catch(() => {
+          if (active) setLogs(loadMoodLogs(user));
+        });
+    } else {
+      setLogs(loadMoodLogs(user));
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, isClient]);
 
   // Tactile GSAP elastic bounce + subtle directional tilt whenever mood changes
   useEffect(() => {
@@ -154,10 +174,37 @@ export default function WellnessPage() {
     setHabits((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleCheckIn = () => {
+  const handleCheckIn = async () => {
     if (!selectedMood || !activeMoodObj) return;
+    const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const nowIso = new Date().toISOString();
+
+    if (user?.id && isClient) {
+      try {
+        const res = await moodApi.create({
+          client_local_id: localId,
+          mood_score: selectedMood,
+          trigger_tags: selectedTags.slice(0, 3),
+          habit_water: Boolean(habits.habit_water),
+          habit_screen_break: Boolean(habits.habit_screen_break),
+          habit_breathing: Boolean(habits.habit_breathing),
+          notes: note.trim(),
+          logged_at: nowIso,
+        });
+        const saved = normalizeMoodLog({
+          ...(res?.data || {}),
+          label: activeMoodObj.label,
+        });
+        setLogs((prev) => [saved, ...prev]);
+        setHasCheckedIn(true);
+        return;
+      } catch {
+        // Fall back to local cache if offline
+      }
+    }
+
     const entry = normalizeMoodLog({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: localId,
       user_id: user?.id || null,
       mood_score: selectedMood,
       label: activeMoodObj.label,
@@ -166,7 +213,7 @@ export default function WellnessPage() {
       habit_screen_break: habits.habit_screen_break,
       habit_breathing: habits.habit_breathing,
       notes: note.trim(),
-      logged_at: new Date().toISOString(),
+      logged_at: nowIso,
     });
     const nextLogs = saveMoodLogs(user, [entry, ...logs]);
     setLogs(nextLogs);
@@ -185,7 +232,16 @@ export default function WellnessPage() {
     setNote('');
   };
 
-  const handleDeleteEntry = (entryId) => {
+  const handleDeleteEntry = async (entryId) => {
+    if (user?.id && isClient) {
+      try {
+        await moodApi.remove(entryId);
+        setLogs((prev) => prev.filter((entry) => entry.id !== entryId));
+        return;
+      } catch {
+        // Fall back to local removal
+      }
+    }
     const nextLogs = saveMoodLogs(
       user,
       logs.filter((entry) => entry.id !== entryId)
@@ -193,12 +249,44 @@ export default function WellnessPage() {
     setLogs(nextLogs);
   };
 
-  const handleClearLogs = () => {
+  const handleClearLogs = async () => {
+    if (user?.id && isClient) {
+      const current = [...logs];
+      setLogs([]);
+      await Promise.allSettled(current.map((item) => moodApi.remove(item.id)));
+      return;
+    }
     clearMoodLogs(user);
     setLogs([]);
   };
 
-  const handleImportGuestLogs = () => {
+  const handleImportGuestLogs = async () => {
+    if (user?.id && isClient) {
+      const guestItems = getGuestMoodLogs();
+      if (guestItems.length > 0) {
+        try {
+          await moodApi.sync(
+            guestItems.slice(0, 30).map((item) => ({
+              client_local_id: String(item.id || `local-${Date.now()}-${Math.random()}`),
+              mood_score: Number(item.mood_score || 3),
+              trigger_tags: Array.isArray(item.trigger_tags) ? item.trigger_tags.slice(0, 3) : [],
+              habit_water: Boolean(item.habit_water),
+              habit_screen_break: Boolean(item.habit_screen_break),
+              habit_breathing: Boolean(item.habit_breathing),
+              notes: item.notes || '',
+              logged_at: item.logged_at || new Date().toISOString(),
+            }))
+          );
+          clearGuestMoodLogs();
+          setGuestCount(0);
+          const res = await moodApi.list();
+          if (Array.isArray(res?.data)) setLogs(res.data.map(normalizeMoodLog));
+          return;
+        } catch {
+          // Fall back to local merge
+        }
+      }
+    }
     const merged = mergeGuestMoodLogsIntoUser(user);
     setLogs(merged);
     setGuestCount(0);

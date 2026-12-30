@@ -1,112 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  AUTH_EXPIRED_EVENT,
+  clearAuthTokens,
+  hasAuthToken,
+  setAuthTokens,
+} from '../lib/apiClient';
+import { authApi, mapBackendUser } from '../lib/humindApi';
 import { getSavedPractitionerAvatar } from '../utils/practitionerAvatars';
 
 const SESSION_KEY = 'humind_auth_session_v1';
-const USERS_KEY = 'humind_auth_users_v1';
 
-/**
- * Akun psikolog mitra terverifikasi SIPP (simulasi Opsi A: dibuatkan admin setelah verifikasi SIPP).
- * Terhubung ke MOCK_PSYCHOLOGISTS di src/data/specialties.js.
- */
-export const SEEDED_PSYCHOLOGIST_ACCOUNTS = [
-  {
-    id: 'usr-psy-01',
-    psychologistId: 'psy-01',
-    role: 'psychologist',
-    providerType: 'psychologist',
-    fullName: 'Nadia Larasati, M.Psi., Psikolog',
-    sippNumber: 'SIPP 2024-08-1123',
-    avatarUrl: '/images/psychologist-session.jpg',
-    email: 'psikolog@humind.id',
-    password: 'password123', // Demo mock only
-    pathway: 'partner',
-    isAnonymous: false,
-    alias: '',
-    createdAt: '2026-01-10T08:00:00.000Z',
-  },
-  {
-    id: 'usr-psy-02',
-    psychologistId: 'psy-02',
-    role: 'psychologist',
-    providerType: 'psychologist',
-    fullName: 'Dimas Satria, M.Psi., Psikolog',
-    sippNumber: 'SIPP 2023-11-0982',
-    avatarUrl: '/images/psychologist-dimas.jpg',
-    email: 'dimas.psikolog@humind.id',
-    password: 'password123',
-    pathway: 'partner',
-    isAnonymous: false,
-    alias: '',
-    createdAt: '2026-01-12T08:00:00.000Z',
-  },
-  {
-    id: 'usr-psy-03',
-    psychologistId: 'psy-03',
-    role: 'psychologist',
-    providerType: 'psychologist',
-    fullName: 'Aulia Rahma, M.Psi., Psikolog',
-    sippNumber: 'SIPP 2022-04-0541',
-    avatarUrl: '/images/psychologist-aulia.jpg',
-    email: 'aulia.psikolog@humind.id',
-    password: 'password123',
-    pathway: 'partner',
-    isAnonymous: false,
-    alias: '',
-    createdAt: '2026-01-15T08:00:00.000Z',
-  },
-  {
-    id: 'usr-csl-01',
-    psychologistId: 'csl-01',
-    role: 'psychologist',
-    providerType: 'counselor',
-    fullName: 'Raka Pratama, S.Pd.',
-    sippNumber: '',
-    avatarUrl: '',
-    email: 'konselor@humind.id',
-    password: 'password123',
-    pathway: 'partner',
-    isAnonymous: false,
-    alias: '',
-    createdAt: '2026-01-20T08:00:00.000Z',
-  },
-];
-
-export const SEEDED_ADMIN_ACCOUNTS = [
-  {
-    id: 'usr-admin-01',
-    role: 'admin',
-    fullName: 'Administrator Humind',
-    email: 'admin@humind.id',
-    password: 'admin123',
-    isAnonymous: false,
-    alias: '',
-    createdAt: '2026-12-24T08:00:00.000Z',
-  },
-];
-
-
-export const SEEDED_CLIENT_ACCOUNTS = [
-  {
-    id: 'usr-demo',
-    role: 'client',
-    fullName: 'Nadia Putri',
-    email: 'mahasiswa@humind.id',
-    password: 'password123',
-    pathway: 'mandiri',
-    isAnonymous: true,
-    alias: 'Kawan Biru',
-    phoneNumber: '0812-3456-7890',
-    emergencyContact: {
-      name: 'Rina Wijaya',
-      relation: 'Orang Tua / Wali',
-      phone: '0813-9876-5432',
-    },
-    createdAt: '2026-10-12T08:00:00.000Z',
-    updatedAt: '2026-12-10T11:20:00.000Z',
-  },
-];
-
-const EMERGENCY_RELATIONS = [
+export const EMERGENCY_RELATIONS = [
   'Orang Tua / Wali',
   'Saudara Kandung',
   'Pasangan',
@@ -114,44 +18,6 @@ const EMERGENCY_RELATIONS = [
   'Dosen Wali / Kerabat',
   'Lainnya',
 ];
-
-export { EMERGENCY_RELATIONS };
-
-function normalizeUserSession(rawUser) {
-  if (!rawUser) return null;
-  const role = rawUser.role || 'client';
-  const rawEmergency = rawUser.emergencyContact || {};
-  const resolvedAvatarUrl =
-    role === 'psychologist' && rawUser.psychologistId
-      ? getSavedPractitionerAvatar(rawUser.psychologistId, rawUser.avatarUrl || '')
-      : rawUser.avatarUrl || '';
-  return {
-    ...rawUser,
-    role,
-    avatarUrl: resolvedAvatarUrl || rawUser.avatarUrl || '',
-    phoneNumber: rawUser.phoneNumber || '',
-    emergencyContact: {
-      name: rawEmergency.name || '',
-      relation: rawEmergency.relation || '',
-      phone: rawEmergency.phone || '',
-    },
-  };
-}
-
-export function validatePhone(rawPhone, { required = false } = {}) {
-  const trimmed = (rawPhone || '').trim();
-  if (!trimmed) {
-    return required ? 'Masukkan nomor telepon yang valid.' : '';
-  }
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length < 9 || digits.length > 15) {
-    return 'Nomor telepon harus terdiri dari 9–15 digit angka.';
-  }
-  if (!/^[0-9+\-\s()]+$/.test(trimmed)) {
-    return 'Nomor telepon hanya boleh berisi angka, spasi, +, atau tanda hubung.';
-  }
-  return '';
-}
 
 export const CALM_ALIAS_SUGGESTIONS = [
   'Kawan Biru',
@@ -164,7 +30,6 @@ export const CALM_ALIAS_SUGGESTIONS = [
   'Rintik Hujan',
 ];
 
-// Basic client-side moderation blacklist per PRD 1.1
 const BLOCKED_ALIAS_KEYWORDS = [
   'anjing',
   'bangsat',
@@ -188,6 +53,21 @@ const BLOCKED_ALIAS_KEYWORDS = [
   'sara',
 ];
 
+export function validatePhone(rawPhone, { required = false } = {}) {
+  const trimmed = (rawPhone || '').trim();
+  if (!trimmed) {
+    return required ? 'Masukkan nomor telepon yang valid.' : '';
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 9 || digits.length > 15) {
+    return 'Nomor telepon harus terdiri dari 9–15 digit angka.';
+  }
+  if (!/^[0-9+\-\s()]+$/.test(trimmed)) {
+    return 'Nomor telepon hanya boleh berisi angka, spasi, +, atau tanda hubung.';
+  }
+  return '';
+}
+
 export function validateAlias(rawAlias) {
   const trimmed = (rawAlias || '').trim();
   if (trimmed.length < 2) {
@@ -207,19 +87,45 @@ export function validateAlias(rawAlias) {
   return '';
 }
 
-function readJson(key, fallback) {
+function readCachedUser() {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    return fallback;
+    return null;
   }
+}
+
+function normalizeUserSession(rawUser) {
+  if (!rawUser) return null;
+  const role = rawUser.role || 'client';
+  const rawEmergency = rawUser.emergencyContact || {};
+  const resolvedAvatarUrl =
+    role === 'psychologist' && rawUser.psychologistId
+      ? rawUser.avatarUrl || getSavedPractitionerAvatar(rawUser.psychologistId, '')
+      : rawUser.avatarUrl || '';
+
+  return {
+    ...rawUser,
+    role,
+    avatarUrl: resolvedAvatarUrl || '',
+    phoneNumber: rawUser.phoneNumber || '',
+    emergencyContact: {
+      name: rawEmergency.name || '',
+      relation: rawEmergency.relation || '',
+      phone: rawEmergency.phone || '',
+    },
+  };
 }
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => normalizeUserSession(readJson(SESSION_KEY, null)));
+  const [user, setUser] = useState(() => {
+    if (!hasAuthToken()) return null;
+    return normalizeUserSession(readCachedUser());
+  });
+  const [isHydrating, setIsHydrating] = useState(() => hasAuthToken());
 
   useEffect(() => {
     try {
@@ -233,272 +139,251 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const register = ({ fullName, email, password, isAnonymous, alias }) => {
+  const refreshUser = useCallback(async () => {
+    if (!hasAuthToken()) {
+      setUser(null);
+      return null;
+    }
+    try {
+      const res = await authApi.getMe();
+      const mapped = normalizeUserSession(mapBackendUser(res?.data));
+      setUser(mapped);
+      return mapped;
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        clearAuthTokens();
+        setUser(null);
+      }
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!hasAuthToken()) {
+      setIsHydrating(false);
+      return undefined;
+    }
+    refreshUser().finally(() => {
+      if (active) setIsHydrating(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshUser]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      clearAuthTokens();
+      setUser(null);
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  const register = useCallback(async ({ fullName, email, password, isAnonymous, alias }) => {
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = fullName.trim();
-    const cleanAlias = isAnonymous ? (alias || '').trim() || 'Kawan Biru' : '';
-
-    const users = readJson(USERS_KEY, []);
-    if (
-  users.some((u) => u.email === cleanEmail) ||
-  SEEDED_PSYCHOLOGIST_ACCOUNTS.some((u) => u.email === cleanEmail) ||
-  SEEDED_ADMIN_ACCOUNTS.some((u) => u.email === cleanEmail)
-    ) {
-      return { ok: false, error: 'Email ini sudah terdaftar. Silakan masuk dengan akunmu.' };
-    }
-
-    const newUser = {
-      id: `usr-${Date.now()}`,
-      role: 'client',
-      fullName: cleanName,
-      email: cleanEmail,
-      password, // Local demo mock only — backend will hash with bcrypt/argon2
-      pathway: 'mandiri',
-      isAnonymous: Boolean(isAnonymous),
-      alias: cleanAlias || 'Kawan Biru',
-      phoneNumber: '',
-      emergencyContact: { name: '', relation: '', phone: '' },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const cleanAlias = isAnonymous ? (alias || '').trim() || 'Kawan Biru' : undefined;
 
     try {
-      localStorage.setItem(USERS_KEY, JSON.stringify([...users, newUser]));
-    } catch {
-      // Ignore storage quota errors
-    }
+      const res = await authApi.register({
+        legal_full_name: cleanName,
+        email: cleanEmail,
+        password,
+        is_anonymous: Boolean(isAnonymous),
+        alias_name: cleanAlias,
+      });
 
-    const { password: _omitted, ...publicSession } = newUser;
-    setUser(publicSession);
-    return { ok: true, user: publicSession };
-  };
-
-
-const login = ({ email, password }) => {
-  const cleanEmail = email.trim().toLowerCase();
-  const users = readJson(USERS_KEY, []);
-
-  const matched =
-    SEEDED_ADMIN_ACCOUNTS.find(
-      (u) => u.email === cleanEmail
-    ) ||
-    SEEDED_PSYCHOLOGIST_ACCOUNTS.find(
-      (u) => u.email === cleanEmail
-    ) ||
-    users.find(
-      (u) => u.email === cleanEmail
-    ) ||
-    SEEDED_CLIENT_ACCOUNTS.find(
-      (u) => u.email === cleanEmail
-    );
-
-  if (!matched) {
-    return {
-      ok: false,
-      error: 'Akun belum terdaftar. Periksa kembali emailmu atau buat akun baru.',
-    };
-  }
-
-  if (matched.password !== password) {
-    return {
-      ok: false,
-      error: 'Kata sandi tidak sesuai. Silakan coba lagi.',
-    };
-  }
-
-  const { password: _omitted, ...publicSession } = matched;
-  const normalized = normalizeUserSession(publicSession);
-
-  setUser(normalized);
-
-  return {
-    ok: true,
-    user: normalized,
-  };
-};
-
-
-  const loginDemo = () => {
-    const users = readJson(USERS_KEY, []);
-    const savedDemo = users.find((u) => u.id === 'usr-demo');
-    const demoUser = savedDemo
-      ? normalizeUserSession(savedDemo)
-      : {
-          id: 'usr-demo',
-          role: 'client',
-          fullName: 'Nadia Putri',
-          email: 'mahasiswa@humind.id',
-          pathway: 'mandiri',
-          isAnonymous: true,
-          alias: 'Kawan Biru',
-          phoneNumber: '0812-3456-7890',
-          emergencyContact: {
-            name: 'Rina Wijaya',
-            relation: 'Orang Tua / Wali',
-            phone: '0813-9876-5432',
-          },
-          createdAt: '2026-10-12T08:00:00.000Z',
-          updatedAt: '2026-12-10T11:20:00.000Z',
-        };
-    setUser(demoUser);
-    return { ok: true, user: demoUser };
-  };
-
-  const loginDemoPsychologist = (psychologistId = 'psy-01') => {
-    const seeded =
-      SEEDED_PSYCHOLOGIST_ACCOUNTS.find((acc) => acc.psychologistId === psychologistId) ||
-      SEEDED_PSYCHOLOGIST_ACCOUNTS[0];
-    const { password: _omitted, ...publicSession } = seeded;
-    const normalized = normalizeUserSession(publicSession);
-    setUser(normalized);
-    return { ok: true, user: normalized };
-  };
-
-  const syncUserToRegistry = (updatedUser, patchExtra = {}) => {
-    const users = readJson(USERS_KEY, []);
-    const exists = users.some((u) => u.id === updatedUser.id);
-    let nextUsers;
-    if (exists) {
-      nextUsers = users.map((u) =>
-        u.id === updatedUser.id
-          ? {
-              ...u,
-              fullName: updatedUser.fullName,
-              isAnonymous: updatedUser.isAnonymous,
-              alias: updatedUser.alias,
-              phoneNumber: updatedUser.phoneNumber,
-              emergencyContact: updatedUser.emergencyContact,
-              updatedAt: updatedUser.updatedAt,
-              ...patchExtra,
-            }
-          : u
-      );
-    } else if (updatedUser.id === 'usr-demo') {
-      nextUsers = [...users, { ...updatedUser, ...patchExtra }];
-    } else {
-      nextUsers = users;
-    }
-
-    try {
-      localStorage.setItem(USERS_KEY, JSON.stringify(nextUsers));
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const updateIdentity = ({ isAnonymous, alias }) => {
-    if (!user) return { ok: false, error: 'Belum masuk akun.' };
-    if (isAnonymous) {
-      const aliasError = validateAlias(alias);
-      if (aliasError) return { ok: false, error: aliasError };
-    }
-
-    const updated = {
-      ...user,
-      isAnonymous: Boolean(isAnonymous),
-      alias: isAnonymous ? alias.trim() : user.alias || 'Kawan Biru',
-      updatedAt: new Date().toISOString(),
-    };
-    setUser(updated);
-    syncUserToRegistry(updated);
-
-    return { ok: true, user: updated };
-  };
-
-  const updateProfile = ({ fullName, phoneNumber, isAnonymous, alias, emergencyContact, avatarUrl }) => {
-    if (!user) return { ok: false, error: 'Belum masuk akun.' };
-
-    const nextFullName = fullName !== undefined ? fullName.trim() : user.fullName;
-    if (nextFullName.length < 2) {
-      return { ok: false, error: 'Nama lengkap legal minimal 2 karakter.' };
-    }
-
-    const nextIsAnonymous = isAnonymous !== undefined ? Boolean(isAnonymous) : user.isAnonymous;
-    const nextAlias = alias !== undefined ? alias.trim() : user.alias;
-    if (nextIsAnonymous) {
-      const aliasErr = validateAlias(nextAlias);
-      if (aliasErr) return { ok: false, error: aliasErr };
-    }
-
-    const nextPhone = phoneNumber !== undefined ? phoneNumber.trim() : user.phoneNumber || '';
-    const phoneErr = validatePhone(nextPhone, { required: false });
-    if (phoneErr) return { ok: false, error: phoneErr };
-
-    let nextEmergency = user.emergencyContact || { name: '', relation: '', phone: '' };
-    if (emergencyContact !== undefined) {
-      const cleanName = (emergencyContact.name || '').trim();
-      const cleanRelation = (emergencyContact.relation || '').trim();
-      const cleanPhone = (emergencyContact.phone || '').trim();
-
-      if (cleanName || cleanPhone) {
-        if (cleanName.length < 2) {
-          return { ok: false, error: 'Nama kontak darurat minimal 2 karakter.' };
-        }
-        const ePhoneErr = validatePhone(cleanPhone, { required: true });
-        if (ePhoneErr) {
-          return { ok: false, error: `Kontak darurat: ${ePhoneErr}` };
-        }
+      const data = res?.data || {};
+      if (data.session?.access_token) {
+        setAuthTokens(data.session);
+        const mapped = normalizeUserSession(mapBackendUser(data.user));
+        setUser(mapped);
+        return { ok: true, user: mapped, requiresEmailVerification: false };
       }
 
-      nextEmergency = {
-        name: cleanName,
-        relation: cleanRelation,
-        phone: cleanPhone,
-      };
-    }
+      if (data.requires_email_verification) {
+        return {
+          ok: true,
+          user: null,
+          requiresEmailVerification: true,
+          email: cleanEmail,
+          message:
+            res?.message ||
+            'Akun berhasil dibuat. Silakan cek kotak masuk emailmu untuk konfirmasi sebelum masuk.',
+        };
+      }
 
-    const updated = {
-      ...user,
-      fullName: nextFullName,
-      avatarUrl: avatarUrl !== undefined ? avatarUrl : user.avatarUrl,
-      isAnonymous: nextIsAnonymous,
-      alias: nextIsAnonymous ? nextAlias : user.alias || 'Kawan Biru',
-      phoneNumber: nextPhone,
-      emergencyContact: nextEmergency,
-      updatedAt: new Date().toISOString(),
-    };
-    setUser(updated);
-    if (user.role !== 'psychologist') {
-      syncUserToRegistry(updated);
-    }
-
-    return { ok: true, user: updated };
-  };
-
-  const changePassword = ({ currentPassword, newPassword }) => {
-    if (!user) return { ok: false, error: 'Belum masuk akun.' };
-    if (user.id === 'usr-demo') {
+      return { ok: false, error: 'Registrasi belum menghasilkan sesi aktif. Silakan masuk.' };
+    } catch (err) {
       return {
         ok: false,
-        error: 'Kata sandi akun demo tidak dapat diubah. Gunakan pendaftaran akun baru untuk mencoba fitur ini.',
+        error: err?.message || 'Gagal mendaftarkan akun. Silakan coba lagi.',
       };
     }
-    const users = readJson(USERS_KEY, []);
-    const matched = users.find((u) => u.id === user.id);
-    if (!matched) {
-      return { ok: false, error: 'Data akun tidak ditemukan di perangkat ini.' };
-    }
-    if (matched.password !== currentPassword) {
-      return { ok: false, error: 'Kata sandi saat ini tidak sesuai.' };
-    }
-    if (!newPassword || newPassword.length < 6) {
-      return { ok: false, error: 'Kata sandi baru minimal 6 karakter.' };
-    }
-    if (newPassword === currentPassword) {
-      return { ok: false, error: 'Kata sandi baru harus berbeda dari sebelumnya.' };
-    }
+  }, []);
 
-    const updatedAt = new Date().toISOString();
-    const updatedUser = { ...user, updatedAt };
-    setUser(updatedUser);
-    syncUserToRegistry(updatedUser, { password: newPassword });
+  const login = useCallback(async ({ email, password }) => {
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      const res = await authApi.login({ email: cleanEmail, password });
+      const data = res?.data || {};
+      if (!data.session?.access_token || !data.user) {
+        return { ok: false, error: 'Respons login tidak lengkap dari server.' };
+      }
+      setAuthTokens(data.session);
+      const mapped = normalizeUserSession(mapBackendUser(data.user));
+      setUser(mapped);
+      return { ok: true, user: mapped };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err?.message || 'Email atau kata sandi tidak sesuai.',
+      };
+    }
+  }, []);
 
-    return { ok: true };
-  };
+  const updateIdentity = useCallback(
+    async ({ isAnonymous, alias }) => {
+      if (!user) return { ok: false, error: 'Belum masuk akun.' };
+      if (isAnonymous) {
+        const aliasError = validateAlias(alias);
+        if (aliasError) return { ok: false, error: aliasError };
+      }
 
-  const logout = () => {
-    setUser(null);
-  };
+      try {
+        const res = await authApi.updateMyIdentity({
+          is_anonymous: Boolean(isAnonymous),
+          alias_name: isAnonymous ? alias.trim() : undefined,
+        });
+        const mapped = normalizeUserSession(mapBackendUser(res?.data));
+        setUser(mapped);
+        return { ok: true, user: mapped };
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Gagal menyimpan identitas.' };
+      }
+    },
+    [user]
+  );
+
+  const updateProfile = useCallback(
+    async ({ fullName, phoneNumber, isAnonymous, alias, emergencyContact, avatarUrl }) => {
+      if (!user) return { ok: false, error: 'Belum masuk akun.' };
+
+      // Sinkronisasi avatar lokal untuk portal praktisi setelah PUT /psychologist/profile
+      if (
+        avatarUrl !== undefined &&
+        fullName === undefined &&
+        phoneNumber === undefined &&
+        isAnonymous === undefined &&
+        alias === undefined &&
+        emergencyContact === undefined
+      ) {
+        const next = normalizeUserSession({ ...user, avatarUrl });
+        setUser(next);
+        return { ok: true, user: next };
+      }
+
+      const payload = {};
+      if (fullName !== undefined) {
+        const clean = fullName.trim();
+        if (clean.length < 2) {
+          return { ok: false, error: 'Nama lengkap legal minimal 2 karakter.' };
+        }
+        payload.legal_full_name = clean;
+      }
+
+      if (phoneNumber !== undefined) {
+        const cleanPhone = phoneNumber.trim();
+        const phoneErr = validatePhone(cleanPhone, { required: false });
+        if (phoneErr) return { ok: false, error: phoneErr };
+        payload.phone_number = cleanPhone;
+      }
+
+      if (isAnonymous !== undefined) {
+        payload.is_anonymous = Boolean(isAnonymous);
+      }
+
+      if (alias !== undefined) {
+        const cleanAlias = alias.trim();
+        const effectiveAnon = isAnonymous !== undefined ? Boolean(isAnonymous) : user.isAnonymous;
+        if (effectiveAnon) {
+          const aliasErr = validateAlias(cleanAlias);
+          if (aliasErr) return { ok: false, error: aliasErr };
+        }
+        payload.alias_name = cleanAlias;
+      }
+
+      if (emergencyContact !== undefined) {
+        const cleanName = (emergencyContact.name || '').trim();
+        const cleanRelation = (emergencyContact.relation || '').trim();
+        const cleanPhone = (emergencyContact.phone || '').trim();
+
+        if (cleanName || cleanPhone) {
+          if (cleanName.length < 2) {
+            return { ok: false, error: 'Nama kontak darurat minimal 2 karakter.' };
+          }
+          const ePhoneErr = validatePhone(cleanPhone, { required: true });
+          if (ePhoneErr) {
+            return { ok: false, error: `Kontak darurat: ${ePhoneErr}` };
+          }
+        }
+
+        payload.emergency_contact = {
+          name: cleanName,
+          relation: cleanRelation,
+          phone: cleanPhone,
+        };
+      }
+
+      try {
+        const res = await authApi.updateMe(payload);
+        const mapped = normalizeUserSession(mapBackendUser(res?.data));
+        setUser(mapped);
+        return { ok: true, user: mapped };
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Gagal memperbarui profil akun.' };
+      }
+    },
+    [user]
+  );
+
+  const changePassword = useCallback(
+    async ({ currentPassword, newPassword }) => {
+      if (!user) return { ok: false, error: 'Belum masuk akun.' };
+      if (!newPassword || newPassword.length < 6) {
+        return { ok: false, error: 'Kata sandi baru minimal 6 karakter.' };
+      }
+      if (newPassword === currentPassword) {
+        return { ok: false, error: 'Kata sandi baru harus berbeda dari sebelumnya.' };
+      }
+
+      try {
+        await authApi.changePassword({
+          current_password: currentPassword,
+          new_password: newPassword,
+        });
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Gagal memperbarui kata sandi.' };
+      }
+    },
+    [user]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      if (hasAuthToken()) {
+        await authApi.logout();
+      }
+    } catch {
+      // Tetap bersihkan sesi lokal walaupun server sedang tidak terjangkau
+    } finally {
+      clearAuthTokens();
+      setUser(null);
+    }
+  }, []);
 
   const value = useMemo(() => {
     const role = user?.role || null;
@@ -521,17 +406,27 @@ const login = ({ email, password }) => {
       isPsychologist,
       isAdmin,
       isAuthenticated: Boolean(user),
+      isHydrating,
       displayName,
       register,
       login,
-      loginDemo,
-      loginDemoPsychologist,
       updateIdentity,
       updateProfile,
       changePassword,
+      refreshUser,
       logout,
     };
-  }, [user]);
+  }, [
+    user,
+    isHydrating,
+    register,
+    login,
+    updateIdentity,
+    updateProfile,
+    changePassword,
+    refreshUser,
+    logout,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

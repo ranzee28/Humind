@@ -1,6 +1,6 @@
 
-import React, { useMemo, useState } from 'react';
-import { initialTransactions } from '../data/transactionsData';
+import React, { useEffect, useMemo, useState } from 'react';
+import { adminApi } from '../../../lib/humindApi';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -157,12 +157,43 @@ function TransactionModal({ transaction, onClose, onUpdateStatus }) {
 }
 
 export default function AdminTransactionsPage() {
-  const [transactions, setTransactions] = useState(initialTransactions);
+  const [transactions, setTransactions] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [methodFilter, setMethodFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedTransaction, setSelectedTransaction] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .listTransactions()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setTransactions(
+          rows.map((t) => ({
+            id: t.payment_gateway_ref || t.id.slice(0, 8),
+            scheduleId: t.counseling_orders?.order_number || '-',
+            clientName: `Order ${t.counseling_orders?.order_number || '-'}`,
+            clientEmail: `${t.counseling_orders?.total_sessions || 1} sesi`,
+            psychologistName: 'Humind Konseling',
+            date: String(t.created_at || '').slice(0, 10) || '-',
+            time: String(t.created_at || '').slice(11, 16) || '-',
+            method: t.payment_method || 'QRIS',
+            provider: 'Midtrans',
+            amount: Number(t.gross_amount_idr || 0),
+            status: t.payment_status === 'expired' ? 'failed' : t.payment_status,
+            createdAt: t.created_at,
+            paidAt: t.paid_at,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredTransactions = useMemo(() => {
     const keyword = search.trim().toLowerCase();

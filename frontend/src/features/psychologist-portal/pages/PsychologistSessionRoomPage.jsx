@@ -82,6 +82,7 @@ export default function PsychologistSessionRoomPage() {
     isCounselor,
     sessions,
     getPreviousSessionsForClient,
+    loadSessionWorkspace,
     markSessionOngoing,
     markSessionCompleted,
     markSessionNoShow,
@@ -92,7 +93,16 @@ export default function PsychologistSessionRoomPage() {
 
   const session = sessions.find((s) => s.id === sessionId) || null;
   const previousSessions = getPreviousSessionsForClient(session);
-  const dassSubmission = !isCounselor ? findDass21ForPortalSession(session) : null;
+  const dassSubmission = null;
+
+  useEffect(() => {
+    if (!sessionId) return undefined;
+    loadSessionWorkspace(sessionId);
+    const interval = window.setInterval(() => {
+      loadSessionWorkspace(sessionId);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [sessionId, loadSessionWorkspace]);
 
   // 50-minute deterministic timer state
   const [remainingSeconds, setRemainingSeconds] = useState(TOTAL_SESSION_SECONDS);

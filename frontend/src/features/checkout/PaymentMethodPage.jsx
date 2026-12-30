@@ -12,9 +12,11 @@ import Button from '../../components/common/Button';
 import { formatRupiah } from '../../data/specialties';
 import {
   loadPendingCheckout,
+  savePendingCheckout,
   getRemainingHoldSeconds,
   formatCountdownParts,
 } from '../../utils/pendingCheckout';
+import { paymentApi } from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -22,6 +24,7 @@ export default function PaymentMethodPage() {
   const navigate = useNavigate();
   const [draft] = useState(() => loadPendingCheckout());
   const [isProcessing, setIsProcessing] = useState(false);
+  const [chargeError, setChargeError] = useState('');
   const redirectTimerRef = useRef(null);
   const [remainingSeconds, setRemainingSeconds] = useState(() =>
     getRemainingHoldSeconds(draft?.expiresAtIso)
@@ -73,12 +76,47 @@ export default function PaymentMethodPage() {
   const totalPrice = draft.pricing?.final_price_idr || 0;
   const isExpired = remainingSeconds <= 0;
 
-  const handleProceedToQris = () => {
+  const handleProceedToQris = async () => {
     if (isExpired || isProcessing) return;
+    setChargeError('');
     setIsProcessing(true);
-    redirectTimerRef.current = window.setTimeout(() => {
-      navigate('/pembayaran/qris');
-    }, 1100);
+
+    try {
+      // Jika transaksi QRIS untuk order ini sudah dibuat sebelumnya, langsung lanjut
+      if (draft.transactionId && (draft.paymentUrl || draft.qrPayload)) {
+        redirectTimerRef.current = window.setTimeout(() => {
+          navigate('/pembayaran/qris');
+        }, 450);
+        return;
+      }
+
+      if (!draft.orderId) {
+        throw new Error('ID pesanan tidak ditemukan. Silakan ulangi pemilihan jadwal.');
+      }
+
+      const res = await paymentApi.charge({
+        order_id: draft.orderId,
+        payment_method: 'QRIS',
+      });
+      const trx = res?.data;
+
+      savePendingCheckout({
+        ...draft,
+        transactionId: trx?.id || null,
+        invoiceRef: trx?.payment_gateway_ref || draft.invoiceRef,
+        paymentUrl: trx?.payment_url || null,
+        qrPayload: trx?.qr_payload || null,
+        paymentProvider: trx?.provider || 'midtrans',
+        expiresAtIso: trx?.expires_at || draft.expiresAtIso,
+      });
+
+      redirectTimerRef.current = window.setTimeout(() => {
+        navigate('/pembayaran/qris');
+      }, 650);
+    } catch (err) {
+      setIsProcessing(false);
+      setChargeError(err?.message || 'Gagal membuat tagihan QRIS. Silakan coba lagi.');
+    }
   };
 
   return (
@@ -154,6 +192,15 @@ export default function PaymentMethodPage() {
                 Untuk sementara pembayaran hanya tersedia melalui <strong>QRIS</strong> yang diproses aman oleh <strong>Midtrans</strong>.
               </span>
             </div>
+
+            {chargeError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700"
+              >
+                {chargeError}
+              </div>
+            )}
           </div>
 
           <div className="pt-5 border-t border-humind-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

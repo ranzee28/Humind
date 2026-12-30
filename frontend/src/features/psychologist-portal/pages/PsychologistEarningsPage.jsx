@@ -83,11 +83,11 @@ export default function PsychologistEarningsPage() {
     setShowWithdrawModal(true);
   };
 
-  const handleConfirmWithdraw = (e) => {
+  const handleConfirmWithdraw = async (e) => {
     e.preventDefault();
     setModalError('');
     const numeric = Number(String(withdrawAmount).replace(/[^0-9]/g, ''));
-    const res = requestPayout(numeric);
+    const res = await requestPayout(numeric);
     if (!res.ok) {
       setModalError(res.error);
       return;
@@ -95,7 +95,7 @@ export default function PsychologistEarningsPage() {
     setShowWithdrawModal(false);
     setActiveTab('payouts');
     setSuccessBanner(
-      `Pengajuan pencairan ${res.payout.payout_number} sebesar ${formatRupiah(res.payout.amount_idr)} berhasil dikirim ke tim finance Humind (SLA 1–2 hari kerja).`
+      `Pengajuan pencairan ${res.payout?.payout_number || ''} sebesar ${formatRupiah(res.payout?.amount_idr || numeric)} berhasil dikirim ke tim finance Humind (SLA 1–2 hari kerja).`
     );
   };
 

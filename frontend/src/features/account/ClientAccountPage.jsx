@@ -48,11 +48,11 @@ import {
   MOOD_SHORT_LABELS,
 } from '../../utils/moodStorage';
 import {
-  loadClientOrders,
   formatOrderDate,
   METHOD_LABELS,
   PAYMENT_METHOD_LABELS,
 } from '../../utils/clientOrders';
+import { bookingApi, mapBackendOrder, moodApi } from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -109,6 +109,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
   const [alias, setAlias] = useState(user?.alias || 'Kawan Biru');
   const [error, setError] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Password form state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -117,6 +118,7 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
   const [showPasswords, setShowPasswords] = useState(false);
   const [pwdError, setPwdError] = useState('');
   const [pwdSuccess, setPwdSuccess] = useState('');
+  const [isSavingPwd, setIsSavingPwd] = useState(false);
 
   useEffect(() => {
     setFullName(user?.fullName || '');
@@ -133,8 +135,9 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
     setSavedMsg('');
   };
 
-  const handleSaveIdentity = (e) => {
+  const handleSaveIdentity = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     setError('');
     setSavedMsg('');
 
@@ -155,21 +158,27 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
       return;
     }
 
-    const res = updateProfile({
-      fullName,
-      phoneNumber,
-      isAnonymous,
-      alias,
-    });
-    if (!res.ok) {
-      setError(res.error);
-      return;
+    setIsSaving(true);
+    try {
+      const res = await updateProfile({
+        fullName,
+        phoneNumber,
+        isAnonymous,
+        alias,
+      });
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setSavedMsg('Pengaturan identitas dan privasi berhasil disimpan.');
+    } finally {
+      setIsSaving(false);
     }
-    setSavedMsg('Pengaturan identitas dan privasi berhasil disimpan.');
   };
 
-  const handleChangePassword = (e) => {
+  const handleChangePassword = async (e) => {
     e.preventDefault();
+    if (isSavingPwd) return;
     setPwdError('');
     setPwdSuccess('');
 
@@ -186,19 +195,24 @@ function IdentityPrivacyTab({ user, updateProfile, changePassword }) {
       return;
     }
 
-    const res = changePassword({ currentPassword, newPassword });
-    if (!res.ok) {
-      setPwdError(res.error);
-      return;
+    setIsSavingPwd(true);
+    try {
+      const res = await changePassword({ currentPassword, newPassword });
+      if (!res.ok) {
+        setPwdError(res.error);
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwdSuccess('Kata sandi akun berhasil diperbarui.');
+    } finally {
+      setIsSavingPwd(false);
     }
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setPwdSuccess('Kata sandi akun berhasil diperbarui.');
   };
 
   const previewName = isAnonymous ? alias.trim() || 'Kawan Biru' : fullName.trim() || user?.fullName;
-  const isDemoAccount = user?.id === 'usr-demo';
+  const isDemoAccount = false;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -574,12 +588,12 @@ function EmergencyContactTab({ user, updateProfile }) {
     setPhone(user?.emergencyContact?.phone || '');
   }, [user]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setError('');
     setSavedMsg('');
 
-    const res = updateProfile({
+    const res = await updateProfile({
       emergencyContact: {
         name,
         relation,
@@ -597,11 +611,11 @@ function EmergencyContactTab({ user, updateProfile }) {
     );
   };
 
-  const handleClear = () => {
+  const handleClear = async () => {
     setName('');
     setPhone('');
     setError('');
-    const res = updateProfile({
+    const res = await updateProfile({
       emergencyContact: { name: '', relation: '', phone: '' },
     });
     if (res.ok) {
@@ -1033,14 +1047,21 @@ function AccountMoodTab({ user, logs, setLogs, guestCount, onImportGuest, onDism
   const stats = useMemo(() => computeMoodStats(logs), [logs]);
   const maxDistCount = Math.max(1, ...stats.distribution.map((d) => d.count));
 
-  const handleDeleteEntry = (entryId) => {
-    const next = logs.filter((l) => l.id !== entryId);
-    setLogs(saveMoodLogs(user, next));
+  const handleDeleteEntry = async (entryId) => {
+    try {
+      await moodApi.remove(entryId);
+      setLogs((prev) => prev.filter((l) => l.id !== entryId));
+    } catch {
+      const next = logs.filter((l) => l.id !== entryId);
+      setLogs(saveMoodLogs(user, next));
+    }
   };
 
-  const handleClearAll = () => {
-    clearMoodLogs(user);
+  const handleClearAll = async () => {
+    const current = [...logs];
     setLogs([]);
+    clearMoodLogs(user);
+    await Promise.allSettled(current.map((item) => moodApi.remove(item.id)));
   };
 
   return (
@@ -1328,9 +1349,9 @@ export default function ClientAccountPage() {
   const validTab = TABS.some((t) => t.id === initialTab) ? initialTab : 'identity';
   const [activeTab, setActiveTab] = useState(validTab);
 
-  const [moodLogs, setMoodLogs] = useState(() => loadMoodLogs(user));
+  const [moodLogs, setMoodLogs] = useState([]);
   const [guestCount, setGuestCount] = useState(() => getGuestMoodLogs().length);
-  const [orders, setOrders] = useState(() => loadClientOrders(user));
+  const [orders, setOrders] = useState([]);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
@@ -1340,9 +1361,39 @@ export default function ClientAccountPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    setMoodLogs(loadMoodLogs(user));
+    let active = true;
     setGuestCount(getGuestMoodLogs().length);
-    setOrders(loadClientOrders(user));
+    if (!user?.id) {
+      setMoodLogs([]);
+      setOrders([]);
+      return undefined;
+    }
+
+    moodApi
+      .list()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setMoodLogs(rows);
+      })
+      .catch(() => {
+        if (active) setMoodLogs(loadMoodLogs(user));
+      });
+
+    bookingApi
+      .listMyOrders()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data.map(mapBackendOrder) : [];
+        setOrders(rows);
+      })
+      .catch(() => {
+        if (active) setOrders([]);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [user?.id]);
 
   const handleSelectTab = (tabId) => {
@@ -1355,10 +1406,30 @@ export default function ClientAccountPage() {
     }
   };
 
-  const handleImportGuest = () => {
-    const merged = mergeGuestMoodLogsIntoUser(user);
-    setMoodLogs(merged);
-    setGuestCount(0);
+  const handleImportGuest = async () => {
+    const guestItems = getGuestMoodLogs();
+    if (guestItems.length === 0) return;
+    try {
+      const payload = guestItems.slice(0, 30).map((item) => ({
+        client_local_id: String(item.id || `local-${Date.now()}-${Math.random()}`),
+        mood_score: Number(item.mood_score || 3),
+        trigger_tags: Array.isArray(item.trigger_tags) ? item.trigger_tags.slice(0, 3) : [],
+        habit_water: Boolean(item.habit_water),
+        habit_screen_break: Boolean(item.habit_screen_break),
+        habit_breathing: Boolean(item.habit_breathing),
+        notes: item.notes || '',
+        logged_at: item.logged_at || new Date().toISOString(),
+      }));
+      await moodApi.sync(payload);
+      clearGuestMoodLogs();
+      setGuestCount(0);
+      const res = await moodApi.list();
+      if (Array.isArray(res?.data)) setMoodLogs(res.data);
+    } catch {
+      const merged = mergeGuestMoodLogsIntoUser(user);
+      setMoodLogs(merged);
+      setGuestCount(0);
+    }
   };
 
   const handleDismissGuest = () => {

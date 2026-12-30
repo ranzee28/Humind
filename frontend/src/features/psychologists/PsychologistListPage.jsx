@@ -27,9 +27,6 @@ import BookingPreviewModal, {
 } from './BookingPreviewModal';
 import {
   SPECIALTIES,
-  MOCK_PSYCHOLOGISTS,
-  MOCK_COUNSELORS,
-  ALL_PRACTITIONERS,
   COUNSELING_DURATION_MINUTES,
   PROVIDER_TIER_PRICING,
   getTierPricing,
@@ -38,8 +35,13 @@ import {
   getPractitionerProfilePath,
   getTierPath,
   formatRupiah,
-  getNextAvailableSlotLabel,
 } from '../../data/specialties';
+import {
+  catalogApi,
+  mapBackendPractitioner,
+  mapBackendSlotsToUpcomingDates,
+  getFirstAvailableSlotLabelFromDates,
+} from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -69,6 +71,7 @@ const MAX_VISIBLE_CARD_TOPICS = 2;
 function PractitionerCard({
   practitioner,
   index = 0,
+  nextSlotLabel,
   onBook,
   onOpenApproachInfo,
   isPsychologistUser,
@@ -181,7 +184,7 @@ function PractitionerCard({
                 aria-hidden="true"
               />
               <span className="font-medium text-humind-ink tabular-nums-clean">
-                {getNextAvailableSlotLabel(practitioner.id)}
+                {nextSlotLabel || 'Lihat jadwal tersedia'}
               </span>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-humind-surface text-humind-ink font-semibold text-[11px] tabular-nums-clean">
@@ -260,6 +263,48 @@ export default function PsychologistListPage({ defaultTier = null }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBooking, setActiveBooking] = useState(null);
   const [isApproachInfoOpen, setIsApproachInfoOpen] = useState(false);
+  const [practitioners, setPractitioners] = useState([]);
+  const [slotLabels, setSlotLabels] = useState({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setLoadError('');
+
+    catalogApi
+      .getPractitioners()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data.map(mapBackendPractitioner) : [];
+        setPractitioners(rows);
+
+        // Fetch nearest available slot label per practitioner asynchronously
+        rows.forEach((p) => {
+          catalogApi
+            .getPractitionerSlots(p.id, { days: 7 })
+            .then((slotRes) => {
+              if (!active) return;
+              const upcoming = mapBackendSlotsToUpcomingDates(slotRes?.data?.dates || []);
+              const label = getFirstAvailableSlotLabelFromDates(upcoming);
+              setSlotLabels((prev) => ({ ...prev, [p.id]: label }));
+            })
+            .catch(() => {});
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(err?.message || 'Gagal memuat daftar praktisi dari server.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const paramTopic = searchParams.get('specialty');
@@ -273,14 +318,14 @@ export default function PsychologistListPage({ defaultTier = null }) {
   // Resume pending booking automatically after user signs in or registers
   useEffect(() => {
     const pendingId = location.state?.pendingPsychologistId;
-    if (isAuthenticated && pendingId) {
-      const matched = ALL_PRACTITIONERS.find((p) => p.id === pendingId);
+    if (isAuthenticated && pendingId && practitioners.length > 0) {
+      const matched = practitioners.find((p) => p.id === pendingId || p.slug === pendingId);
       if (matched) {
         setActiveBooking(matched);
       }
       navigate(location.pathname + location.search, { replace: true, state: null });
     }
-  }, [isAuthenticated, location.state, location.pathname, location.search, navigate]);
+  }, [isAuthenticated, practitioners, location.state, location.pathname, location.search, navigate]);
 
   const syncTopicParam = (topic) => {
     const next = new URLSearchParams(searchParams);
@@ -356,8 +401,10 @@ export default function PsychologistListPage({ defaultTier = null }) {
     });
   };
 
-  const filteredPsychologists = filterList(MOCK_PSYCHOLOGISTS);
-  const filteredCounselors = filterList(MOCK_COUNSELORS);
+  const allPsychologists = practitioners.filter((p) => p.provider_type !== 'counselor');
+  const allCounselors = practitioners.filter((p) => p.provider_type === 'counselor');
+  const filteredPsychologists = filterList(allPsychologists);
+  const filteredCounselors = filterList(allCounselors);
   const activeList =
     selectedTier === 'psychologist'
       ? filteredPsychologists
@@ -565,7 +612,7 @@ export default function PsychologistListPage({ defaultTier = null }) {
 
                     <div className="flex items-center justify-between gap-3 pt-4 border-t border-humind-neutral-100">
                       <span className="text-xs font-medium text-humind-neutral-500 tabular-nums-clean">
-                        {MOCK_PSYCHOLOGISTS.length} psikolog tersedia
+                        {allPsychologists.length} psikolog tersedia
                       </span>
                       <button
                         type="button"
@@ -638,7 +685,7 @@ export default function PsychologistListPage({ defaultTier = null }) {
 
                     <div className="flex items-center justify-between gap-3 pt-4 border-t border-humind-neutral-100">
                       <span className="text-xs font-medium text-humind-neutral-500 tabular-nums-clean">
-                        {MOCK_COUNSELORS.length} konselor sebaya tersedia
+                        {allCounselors.length} konselor sebaya tersedia
                       </span>
                       <button
                         type="button"
@@ -759,7 +806,9 @@ export default function PsychologistListPage({ defaultTier = null }) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <p className="font-medium text-humind-neutral-500 tabular-nums-clean">
-                    Menampilkan {activeList.length} {isPsychologistTier ? 'psikolog' : 'konselor sebaya'} pratinjau
+                    {isLoading
+                      ? 'Memuat daftar praktisi...'
+                      : `Menampilkan ${activeList.length} ${isPsychologistTier ? 'psikolog' : 'konselor sebaya'}`}
                   </p>
                   <Link
                     to="/konseling/panduan"
@@ -771,14 +820,30 @@ export default function PsychologistListPage({ defaultTier = null }) {
                 </div>
               </div>
 
+              {loadError && (
+                <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700">
+                  {loadError}
+                </div>
+              )}
+
               {/* Directory Grid */}
-              {activeList.length > 0 ? (
+              {isLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="h-72 rounded-[30px] bg-humind-surface animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : activeList.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {activeList.map((item, idx) => (
                     <PractitionerCard
                       key={item.id}
                       practitioner={item}
                       index={idx}
+                      nextSlotLabel={slotLabels[item.id]}
                       onBook={handleSelectBooking}
                       onOpenApproachInfo={() => setIsApproachInfoOpen(true)}
                       isPsychologistUser={isPsychologist}

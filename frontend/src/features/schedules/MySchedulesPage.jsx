@@ -27,7 +27,6 @@ import Badge from '../../components/common/Badge';
 import { useAuth } from '../../context/AuthContext';
 import { getPractitionerProfilePath } from '../../data/specialties';
 import {
-  loadClientSessions,
   formatSessionDate,
   formatSessionTimestamp,
 } from '../../utils/clientSessions';
@@ -37,7 +36,11 @@ import {
   getClientInitial,
   saveClientReview,
 } from '../../utils/clientReviews';
-import { getDass21ForClientSession } from '../../utils/dass21';
+import {
+  bookingApi,
+  engagementApi,
+  mapBackendClientSession,
+} from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -461,11 +464,11 @@ function SessionSummaryModal({ session, review, onOpenReview, onClose }) {
   );
 }
 
-function SessionCard({ session, review, onOpenSummary, onOpenReview }) {
+function SessionCard({ session, review, dassSubmitted, onOpenSummary, onOpenReview }) {
   const isCompleted = session.session_status === 'completed';
   const isPsychologistSession = session.practitioner?.provider_type !== 'counselor';
-  const dassSubmission = !isCompleted && isPsychologistSession
-    ? getDass21ForClientSession(session.id)
+  const dassSubmission = !isCompleted && isPsychologistSession && dassSubmitted
+    ? { submitted: true }
     : null;
   const hasSummary = Boolean(session.session_summary);
   const wasEdited = Boolean(
@@ -685,14 +688,67 @@ export default function MySchedulesPage() {
   const [activeTab, setActiveTab] = useState(
     location.state?.defaultTab === 'upcoming' ? 'upcoming' : 'history'
   );
+  const [sessions, setSessions] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [dassStatusMap, setDassStatusMap] = useState({});
   const [activeSummarySession, setActiveSummarySession] = useState(null);
   const [activeReviewSession, setActiveReviewSession] = useState(null);
   const [reviews, setReviews] = useState(() => loadAllClientReviews());
   const [reviewNotice, setReviewNotice] = useState(null);
 
-  const sessions = useMemo(() => loadClientSessions(user), [user]);
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    setLoadError('');
+
+    bookingApi
+      .listMySessions()
+      .then((res) => {
+        if (!active) return;
+        const mapped = Array.isArray(res?.data)
+          ? res.data.map(mapBackendClientSession)
+          : [];
+        setSessions(mapped);
+
+        // Cek status DASS-21 (boolean saja, tanpa skor) untuk sesi psikolog mendatang
+        mapped
+          .filter(
+            (s) =>
+              (s.session_status === 'scheduled' || s.session_status === 'ongoing') &&
+              s.practitioner?.provider_type !== 'counselor'
+          )
+          .forEach((s) => {
+            engagementApi
+              .getDass21Status(s.id)
+              .then((stRes) => {
+                if (!active) return;
+                setDassStatusMap((prev) => ({
+                  ...prev,
+                  [s.id]: Boolean(stRes?.data?.submitted),
+                }));
+              })
+              .catch(() => {});
+          });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLoadError(err?.message || 'Gagal memuat jadwal sesi dari server.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
   const upcomingSessions = useMemo(
-    () => sessions.filter((s) => s.session_status === 'scheduled'),
+    () =>
+      sessions.filter(
+        (s) => s.session_status === 'scheduled' || s.session_status === 'ongoing'
+      ),
     [sessions]
   );
   const completedSessions = useMemo(
@@ -705,33 +761,55 @@ export default function MySchedulesPage() {
     setActiveReviewSession(session);
   };
 
-  const handleSaveReview = ({ session, rating, comment }) => {
+  const handleSaveReview = async ({ session, rating, comment }) => {
     const hadExisting = Boolean(getClientReviewForSession(reviews, session.id));
-    const { reviews: updated } = saveClientReview({
-      session,
-      user,
-      rating,
-      comment,
-    });
-    setReviews(updated);
-    setActiveReviewSession(null);
-    setReviewNotice({
-      message: hadExisting
-        ? `Ulasanmu untuk ${session.practitioner?.full_name_with_title} berhasil diperbarui.`
-        : `Terima kasih! Ulasanmu untuk ${session.practitioner?.full_name_with_title} berhasil dikirim.`,
-      profilePath: getPractitionerProfilePath(session.practitioner),
-    });
+    try {
+      if (hadExisting) {
+        await engagementApi.updateReview(session.id, { rating, comment });
+      } else {
+        try {
+          await engagementApi.createReview(session.id, { rating, comment });
+        } catch (err) {
+          if (err?.status === 409) {
+            await engagementApi.updateReview(session.id, { rating, comment });
+          } else {
+            throw err;
+          }
+        }
+      }
+
+      const { reviews: updated } = saveClientReview({
+        session,
+        user,
+        rating,
+        comment,
+      });
+      setReviews(updated);
+      setActiveReviewSession(null);
+      setReviewNotice({
+        message: hadExisting
+          ? `Ulasanmu untuk ${session.practitioner?.full_name_with_title} berhasil diperbarui.`
+          : `Terima kasih! Ulasanmu untuk ${session.practitioner?.full_name_with_title} berhasil dikirim.`,
+        profilePath: getPractitionerProfilePath(session.practitioner),
+      });
+    } catch (err) {
+      setReviewNotice({
+        message: err?.message || 'Gagal menyimpan ulasan. Silakan coba lagi.',
+        profilePath: getPractitionerProfilePath(session.practitioner),
+      });
+      setActiveReviewSession(null);
+    }
   };
 
   // Default to upcoming if user has no completed sessions yet
   useEffect(() => {
-    if (completedSessions.length === 0) {
+    if (!isLoading && completedSessions.length === 0) {
       setActiveTab('upcoming');
     }
-  }, [completedSessions.length]);
+  }, [isLoading, completedSessions.length]);
 
   const currentList = activeTab === 'upcoming' ? upcomingSessions : completedSessions;
-  const isDemoClient = user?.id === 'usr-demo';
+  const isDemoClient = false;
 
   return (
     <div className="bg-white pb-16">
@@ -832,14 +910,27 @@ export default function MySchedulesPage() {
           </div>
         )}
 
+        {loadError && (
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700">
+            {loadError}
+          </div>
+        )}
+
         {/* Session List or Empty State */}
-        {currentList.length > 0 ? (
+        {isLoading ? (
+          <div className="space-y-4 animate-pulse">
+            {[1, 2].map((n) => (
+              <div key={n} className="h-40 rounded-[28px] bg-humind-surface" />
+            ))}
+          </div>
+        ) : currentList.length > 0 ? (
           <div className="space-y-4">
             {currentList.map((session) => (
               <SessionCard
                 key={session.id}
                 session={session}
                 review={getClientReviewForSession(reviews, session.id)}
+                dassSubmitted={Boolean(dassStatusMap[session.id])}
                 onOpenSummary={setActiveSummarySession}
                 onOpenReview={handleOpenReview}
               />

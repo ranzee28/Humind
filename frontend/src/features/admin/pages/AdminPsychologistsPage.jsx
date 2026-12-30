@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { initialPsychologists } from '../data/psychologistsData';
+import React, { useEffect, useMemo, useState } from 'react';
+import { adminApi } from '../../../lib/humindApi';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -59,12 +59,53 @@ function PsychologistModal({ title, onClose, children }) {
 }
 
 export default function AdminPsychologistsPage() {
-  const [psychologists, setPsychologists] = useState(initialPsychologists);
+  const [psychologists, setPsychologists] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [accountFilter, setAccountFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedPsychologist, setSelectedPsychologist] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .listPsychologists()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        setPsychologists(
+          rows.map((p) => {
+            const specs = (p.psychologist_specialties || [])
+              .map((ps) => ps.specialties?.display_name)
+              .filter(Boolean);
+            return {
+              id: p.id,
+              name: p.full_name_with_title,
+              email: p.profiles?.email || '-',
+              phone: '-',
+              sippNumber: p.sipp_number || (p.provider_type === 'counselor' ? 'Konselor Sebaya' : '-'),
+              specialty: specs.join(', ') || p.clinical_role || '-',
+              experience:
+                p.provider_type === 'counselor'
+                  ? 'Konselor Sebaya'
+                  : p.experience_range === '5+'
+                    ? '5+ tahun'
+                    : `${p.years_of_experience || 0} tahun`,
+              status: p.verification_status === 'suspended' ? 'rejected' : p.verification_status,
+              isActive: Boolean(p.is_active),
+              joinedAt: String(p.created_at || '').slice(0, 10) || '-',
+              bio: p.bio_summary || '-',
+              education: p.education || '-',
+              providerType: p.provider_type || 'psychologist',
+            };
+          })
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredPsychologists = useMemo(() => {
     return psychologists.filter((psychologist) => {
@@ -121,7 +162,7 @@ export default function AdminPsychologistsPage() {
     );
   };
 
-  const handleVerification = (psychologist, status) => {
+  const handleVerification = async (psychologist, status) => {
     const action =
       status === 'verified' ? 'menyetujui' : 'menolak';
 
@@ -131,10 +172,18 @@ export default function AdminPsychologistsPage() {
 
     if (!confirmed) return;
 
-    updatePsychologist(psychologist.id, {
-      status,
-      isActive: status === 'verified',
-    });
+    const backendStatus = status === 'rejected' ? 'suspended' : status;
+    try {
+      await adminApi.verifyPsychologist(psychologist.id, {
+        verification_status: backendStatus,
+      });
+      updatePsychologist(psychologist.id, {
+        status,
+        isActive: status === 'verified',
+      });
+    } catch (err) {
+      alert(err?.message || 'Gagal memperbarui status verifikasi.');
+    }
   };
 
   const toggleAccount = (psychologist) => {

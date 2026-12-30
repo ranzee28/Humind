@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users,
@@ -10,7 +10,7 @@ import {
   Clock,
 } from '@phosphor-icons/react';
 
-import { initialSchedules } from '../data/schedulesData';
+import { adminApi } from '../../../lib/humindApi';
 
 const formatCurrency = (value) =>
   new Intl.NumberFormat('id-ID', {
@@ -46,36 +46,44 @@ const statusConfig = {
 };
 
 export default function AdminDashboardPage() {
-  // Data dummy sementara
-  const totalUsers = 132;
-  const totalPsychologists = 12;
+  const [overview, setOverview] = useState(null);
+  const [sessions, setSessions] = useState([]);
 
-  const totalSchedules = initialSchedules.length;
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([adminApi.getOverview(), adminApi.listSessions()]).then(
+      ([ovRes, sesRes]) => {
+        if (!active) return;
+        if (ovRes.status === 'fulfilled') setOverview(ovRes.value?.data || null);
+        if (sesRes.status === 'fulfilled') {
+          const mapped = (sesRes.value?.data || []).map((s) => ({
+            id: s.counseling_orders?.order_number || s.id.slice(0, 8),
+            clientName: s.client_display_name || 'Klien',
+            psychologistName: s.psychologist_profiles?.full_name_with_title || 'Praktisi',
+            date: s.scheduled_date,
+            time: String(s.start_time || '').slice(0, 5),
+            method: s.counseling_orders?.counseling_packages?.counseling_method || 'chat',
+            status: s.session_status === 'locked' ? 'waiting_payment' : s.session_status,
+            paymentStatus: s.session_status === 'locked' ? 'pending' : 'paid',
+            price: 0,
+          }));
+          setSessions(mapped);
+        }
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const completedSchedules = initialSchedules.filter(
-    (item) => item.status === 'completed'
-  ).length;
-
-  const scheduledSchedules = initialSchedules.filter(
-    (item) => item.status === 'scheduled'
-  ).length;
-
-  const cancelledSchedules = initialSchedules.filter(
-    (item) => item.status === 'cancelled'
-  ).length;
-
-  const waitingSchedules = initialSchedules.filter(
-    (item) => item.status === 'waiting_payment'
-  ).length;
-
-  const paidSchedules = initialSchedules.filter(
-    (item) => item.paymentStatus === 'paid'
-  );
-
-  const totalRevenue = paidSchedules.reduce(
-    (total, item) => total + item.price,
-    0
-  );
+  const totalUsers = overview?.total_clients ?? 0;
+  const totalPsychologists = overview?.psychologists?.verified ?? 0;
+  const totalSchedules = overview?.sessions?.total ?? sessions.length;
+  const completedSchedules = overview?.sessions?.completed ?? 0;
+  const scheduledSchedules = overview?.sessions?.scheduled ?? 0;
+  const cancelledSchedules = sessions.filter((item) => item.status === 'cancelled').length;
+  const waitingSchedules = sessions.filter((item) => item.status === 'waiting_payment').length;
+  const totalRevenue = overview?.gross_revenue_idr ?? 0;
 
   const statistics = [
     {
@@ -127,7 +135,7 @@ export default function AdminDashboardPage() {
     },
   ];
 
-  const recentSchedules = [...initialSchedules]
+  const recentSchedules = [...sessions]
     .sort((a, b) => {
       return new Date(`${b.date}T${b.time}:00`) -
         new Date(`${a.date}T${a.time}:00`);

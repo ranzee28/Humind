@@ -1,6 +1,6 @@
 
-import React, { useMemo, useState } from 'react';
-import { initialSchedules } from '../data/schedulesData';
+import React, { useEffect, useMemo, useState } from 'react';
+import { adminApi } from '../../../lib/humindApi';
 
 const ITEMS_PER_PAGE = 5;
 
@@ -158,12 +158,51 @@ function ScheduleModal({ schedule, onClose, onUpdateStatus }) {
 }
 
 export default function AdminSchedulesPage() {
-  const [schedules, setSchedules] = useState(initialSchedules);
+  const [schedules, setSchedules] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [methodFilter, setMethodFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedSchedule, setSelectedSchedule] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .listSessions()
+      .then((res) => {
+        if (!active) return;
+        const rows = Array.isArray(res?.data) ? res.data : [];
+        const methodLabelMap = { chat: 'Chat', call: 'Voice Call', video: 'Video Call' };
+        setSchedules(
+          rows.map((s) => {
+            const rawMethod = s.counseling_orders?.counseling_packages?.counseling_method || 'chat';
+            return {
+              id: s.counseling_orders?.order_number || s.id.slice(0, 8),
+              clientName: s.client_display_name || 'Klien',
+              clientEmail: s.identity_mode === 'anonymous' ? 'Mode Anonim' : '-',
+              psychologistName: s.psychologist_profiles?.full_name_with_title || 'Praktisi',
+              psychologistSpecialty:
+                s.psychologist_profiles?.provider_type === 'counselor'
+                  ? 'Konselor Sebaya'
+                  : 'Psikolog',
+              date: s.scheduled_date,
+              time: String(s.start_time || '').slice(0, 5),
+              duration: 50,
+              method: methodLabelMap[rawMethod] || rawMethod,
+              topic: `Sesi ${s.session_number || 1} dari ${s.counseling_orders?.total_sessions || 1}`,
+              price: 0,
+              status: s.session_status === 'locked' ? 'waiting_payment' : s.session_status,
+              paymentStatus: s.session_status === 'locked' ? 'pending' : 'paid',
+              notes: s.no_show_note || '',
+            };
+          })
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredSchedules = useMemo(() => {
     const keyword = search.trim().toLowerCase();

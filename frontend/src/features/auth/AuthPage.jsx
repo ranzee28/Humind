@@ -29,11 +29,14 @@ export default function AuthPage({ initialMode = 'login' }) {
 
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [verificationNotice, setVerificationNotice] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setMode(initialMode);
     setErrors({});
     setFormError('');
+    setVerificationNotice('');
   }, [initialMode]);
 
   const redirectAfterAuth = (authenticatedUser = user) => {
@@ -116,26 +119,39 @@ export default function AuthPage({ initialMode = 'login' }) {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
+    setVerificationNotice('');
 
-    if (!validate()) return;
+    if (!validate() || isSubmitting) return;
 
-    if (mode === 'login') {
-      const res = login({ email, password });
-      if (!res.ok) {
-        setFormError(res.error);
-        return;
+    setIsSubmitting(true);
+    try {
+      if (mode === 'login') {
+        const res = await login({ email, password });
+        if (!res.ok) {
+          setFormError(res.error);
+          return;
+        }
+        redirectAfterAuth(res.user);
+      } else {
+        const res = await register({ fullName, email, password, isAnonymous, alias });
+        if (!res.ok) {
+          setFormError(res.error);
+          return;
+        }
+        if (res.requiresEmailVerification) {
+          setVerificationNotice(
+            res.message ||
+              `Tautan konfirmasi telah dikirim ke ${res.email || email}. Verifikasi emailmu terlebih dahulu lalu masuk.`
+          );
+          return;
+        }
+        redirectAfterAuth(res.user);
       }
-      redirectAfterAuth(res.user);
-    } else {
-      const res = register({ fullName, email, password, isAnonymous, alias });
-      if (!res.ok) {
-        setFormError(res.error);
-        return;
-      }
-      redirectAfterAuth(res.user);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -278,9 +294,20 @@ export default function AuthPage({ initialMode = 'login' }) {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="auth-password" className="block text-xs font-semibold text-humind-ink">
-                  Kata sandi
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="auth-password" className="block text-xs font-semibold text-humind-ink">
+                    Kata sandi
+                  </label>
+                  {mode === 'login' && (
+                    <Link
+                      to="/forgot-password"
+                      state={{ email: email.trim() }}
+                      className="text-xs font-semibold text-humind-cobalt hover:text-humind-ink hover:underline transition-colors"
+                    >
+                      Lupa kata sandi?
+                    </Link>
+                  )}
+                </div>
                 <div className="relative">
                   <input
                     id="auth-password"
@@ -397,9 +424,30 @@ export default function AuthPage({ initialMode = 'login' }) {
                 </div>
               )}
 
+              {verificationNotice && (
+                <div
+                  role="status"
+                  className="rounded-2xl bg-humind-wellness-50 border border-humind-wellness-200 px-4 py-3 text-xs font-medium text-humind-wellness-800 leading-relaxed"
+                >
+                  {verificationNotice}
+                </div>
+              )}
+
               <div className="pt-2 space-y-4">
-                <Button type="submit" variant="primary" size="lg" className="w-full">
-                  {mode === 'login' ? 'Masuk ke Humind' : 'Buat Akun & Lanjutkan'}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  className="w-full"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting
+                    ? mode === 'login'
+                      ? 'Sedang masuk...'
+                      : 'Membuat akun...'
+                    : mode === 'login'
+                      ? 'Masuk ke Humind'
+                      : 'Buat Akun & Lanjutkan'}
                 </Button>
 
                 <p className="text-xs text-humind-neutral-500 text-center">

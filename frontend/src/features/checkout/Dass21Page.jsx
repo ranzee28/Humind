@@ -13,13 +13,16 @@ import {
 } from '@phosphor-icons/react';
 import Button from '../../components/common/Button';
 import { useAuth } from '../../context/AuthContext';
-import { loadClientSessions, formatSessionDate } from '../../utils/clientSessions';
+import { formatSessionDate } from '../../utils/clientSessions';
 import {
   DASS21_ITEMS,
   DASS21_SCALE_OPTIONS,
-  getDass21ForClientSession,
-  saveDass21Submission,
 } from '../../utils/dass21';
+import {
+  bookingApi,
+  engagementApi,
+  mapBackendClientSession,
+} from '../../lib/humindApi';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 const ITEMS_PER_STEP = 7;
@@ -29,29 +32,64 @@ export default function Dass21Page() {
   const { sessionId } = useParams();
   const { user } = useAuth();
 
-  const sessions = useMemo(() => loadClientSessions(user), [user]);
-  const session = useMemo(
-    () => sessions.find((s) => s.id === sessionId) || null,
-    [sessions, sessionId]
-  );
-
-  const [existingSubmission, setExistingSubmission] = useState(() =>
-    getDass21ForClientSession(sessionId)
-  );
+  const [session, setSession] = useState(null);
+  const [isLoadingSession, setIsLoadingSession] = useState(true);
+  const [existingSubmission, setExistingSubmission] = useState(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [stepError, setStepError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [stepIndex, existingSubmission]);
 
   useEffect(() => {
-    setExistingSubmission(getDass21ForClientSession(sessionId));
+    let active = true;
+    setIsLoadingSession(true);
     setStepIndex(0);
     setAnswers({});
     setStepError('');
-  }, [sessionId]);
+
+    Promise.all([
+      bookingApi.listMySessions(),
+      engagementApi.getDass21Status(sessionId).catch(() => null),
+    ])
+      .then(([sessionsRes, statusRes]) => {
+        if (!active) return;
+        const list = Array.isArray(sessionsRes?.data)
+          ? sessionsRes.data.map(mapBackendClientSession)
+          : [];
+        const matched = list.find((s) => s.id === sessionId) || null;
+        setSession(matched);
+        if (statusRes?.data?.submitted) {
+          setExistingSubmission(statusRes.data);
+        } else {
+          setExistingSubmission(null);
+        }
+      })
+      .catch(() => {
+        if (active) setSession(null);
+      })
+      .finally(() => {
+        if (active) setIsLoadingSession(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sessionId, user?.id]);
+
+  if (isLoadingSession) {
+    return (
+      <div className="bg-humind-surface/40 min-h-[70dvh] py-16 px-4 flex items-center justify-center">
+        <div className="w-full max-w-md space-y-3 animate-pulse">
+          <div className="h-6 w-48 mx-auto rounded-full bg-humind-neutral-100" />
+          <div className="h-40 rounded-[26px] bg-white" />
+        </div>
+      </div>
+    );
+  }
 
   if (!session) {
     return (
@@ -192,7 +230,8 @@ export default function Dass21Page() {
     if (stepError) setStepError('');
   };
 
-  const handleNextStep = () => {
+  const handleNextStep = async () => {
+    if (isSubmitting) return;
     if (currentStepUnanswered.length > 0) {
       setStepError(
         `Masih ada ${currentStepUnanswered.length} pernyataan yang belum dijawab pada bagian ini.`
@@ -209,8 +248,20 @@ export default function Dass21Page() {
       return;
     }
 
-    const saved = saveDass21Submission({ session, answers });
-    setExistingSubmission(saved);
+    setIsSubmitting(true);
+    setStepError('');
+    try {
+      const normalizedAnswers = {};
+      DASS21_ITEMS.forEach((item) => {
+        normalizedAnswers[String(item.id)] = Number(answers[item.id] ?? 0);
+      });
+      const res = await engagementApi.submitDass21(session.id, normalizedAnswers);
+      setExistingSubmission(res?.data || { submitted: true, submitted_at: new Date().toISOString() });
+    } catch (err) {
+      setStepError(err?.message || 'Gagal mengirim jawaban DASS-21. Silakan coba lagi.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

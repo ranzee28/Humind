@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ClipboardText,
   CaretDown,
@@ -11,6 +11,7 @@ import {
   DASS21_SUBSCALE_LABELS,
   computeDass21Scores,
 } from '../../../utils/dass21';
+import { engagementApi } from '../../../lib/humindApi';
 
 const TONE_CLASSES = {
   neutral: 'bg-humind-wellness-50 text-humind-wellness-700 border-humind-wellness-100',
@@ -350,12 +351,44 @@ function openDass21PrintReport(submission, session, scores) {
 }
 
 export default function Dass21PsychologistCard({
-  submission,
+  submission: propSubmission = null,
   session = null,
   compact = false,
   defaultExpanded = false,
 }) {
   const [showItems, setShowItems] = useState(defaultExpanded);
+  const [fetchedSubmission, setFetchedSubmission] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (propSubmission || !session?.id) return undefined;
+    let active = true;
+    setIsLoading(true);
+    engagementApi
+      .getDass21ForPsychologist(session.id)
+      .then((res) => {
+        if (active) setFetchedSubmission(res?.data || null);
+      })
+      .catch(() => {
+        if (active) setFetchedSubmission(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [propSubmission, session?.id]);
+
+  const submission = propSubmission || fetchedSubmission;
+
+  if (isLoading && !submission) {
+    return (
+      <div className="rounded-2xl border border-humind-neutral-200/80 bg-humind-surface/50 p-4 animate-pulse">
+        <div className="h-4 w-40 rounded-full bg-humind-neutral-200/70" />
+      </div>
+    );
+  }
 
   if (!submission) {
     return (
