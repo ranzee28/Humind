@@ -30,6 +30,22 @@ export const changePassword = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Kata sandi berhasil diperbarui.', data: result });
 });
 
+export const forgotPassword = asyncHandler(async (req, res) => {
+  const result = await authService.requestPasswordReset(req.body);
+  return sendSuccess(res, {
+    message: 'Jika email terdaftar, tautan reset kata sandi telah dikirim ke kotak masuk Anda.',
+    data: result,
+  });
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const result = await authService.confirmPasswordReset(req.body);
+  return sendSuccess(res, {
+    message: 'Kata sandi berhasil direset. Silakan masuk dengan kata sandi baru Anda.',
+    data: result,
+  });
+});
+
 export const getMe = asyncHandler(async (req, res) => {
   const profile = await authService.getOwnProfile(req.user);
   return sendSuccess(res, { message: 'Profil pengguna dimuat.', data: profile });

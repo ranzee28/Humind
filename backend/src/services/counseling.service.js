@@ -219,7 +219,8 @@ export async function savePrivateClinicalNote(user, sessionId, payload) {
   };
 }
 
-export async function updateSessionStatus(user, sessionId, { status }) {
+export async function updateSessionStatus(user, sessionId, payload) {
+  const status = payload.status || payload.session_status;
   const session = await assertPsychologistOwner(user, sessionId);
 
   if (status === 'ongoing' && session.session_status !== 'scheduled') {
@@ -274,7 +275,8 @@ export async function updateSessionStatus(user, sessionId, { status }) {
   return data;
 }
 
-export async function markSessionNoShow(user, sessionId, { note }) {
+export async function markSessionNoShow(user, sessionId, payload) {
+  const note = payload.note ?? payload.no_show_note ?? '';
   const session = await assertPsychologistOwner(user, sessionId);
   if (!['scheduled', 'ongoing'].includes(session.session_status)) {
     throw new AppError(400, 'Sesi ini tidak dapat ditandai no-show dari status saat ini.');

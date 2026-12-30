@@ -245,3 +245,54 @@ export async function updateOwnProfile(user, payload) {
 
   return mapProfileResponse(data, user.psychologistProfile);
 }
+
+/**
+ * Mengirim tautan reset password ke email pengguna via Supabase Auth.
+ * Selalu mengembalikan respons sukses generik untuk mencegah email enumeration.
+ */
+export async function requestPasswordReset({ email, redirect_to }) {
+  const options = redirect_to ? { redirectTo: redirect_to } : undefined;
+  const { error } = await supabasePublic.auth.resetPasswordForEmail(email, options);
+
+  // Jangan membocorkan apakah email terdaftar atau tidak (kecuali error rate limit)
+  if (error && error.message?.toLowerCase().includes('rate limit')) {
+    throw new AppError(429, 'Terlalu banyak permintaan reset kata sandi. Silakan tunggu beberapa menit.');
+  }
+
+  return { requested: true };
+}
+
+/**
+ * Menyelesaikan reset password menggunakan recovery access_token atau code dari link email.
+ */
+export async function confirmPasswordReset({ new_password, access_token, code }) {
+  let userId = null;
+
+  if (access_token) {
+    const { data, error } = await supabaseAdmin.auth.getUser(access_token);
+    if (error || !data?.user) {
+      throw new AppError(400, 'Tautan reset kata sandi tidak valid atau sudah kedaluwarsa.');
+    }
+    userId = data.user.id;
+  } else if (code) {
+    const { data, error } = await supabasePublic.auth.exchangeCodeForSession(code);
+    if (error || !data?.user) {
+      throw new AppError(400, 'Kode reset kata sandi tidak valid atau sudah kedaluwarsa.');
+    }
+    userId = data.user.id;
+  }
+
+  if (!userId) {
+    throw new AppError(400, 'Token pemulihan kata sandi wajib diisi.');
+  }
+
+  const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    password: new_password,
+  });
+
+  if (updateErr) {
+    throw new AppError(400, updateErr.message || 'Gagal memperbarui kata sandi baru.');
+  }
+
+  return { reset: true };
+}

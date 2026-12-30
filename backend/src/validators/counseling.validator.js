@@ -32,14 +32,21 @@ export const savePrivateNoteSchema = {
 
 export const updateSessionStatusSchema = {
   params: uuidParamSchema,
-  body: z.object({
-    status: z.enum(['ongoing', 'completed']),
-  }),
+  body: z
+    .object({
+      status: z.enum(['ongoing', 'completed']).optional(),
+      session_status: z.enum(['ongoing', 'completed']).optional(),
+    })
+    .refine((d) => Boolean(d.status || d.session_status), {
+      message: 'Status sesi (status atau session_status) wajib diisi.',
+      path: ['status'],
+    }),
 };
 
 export const markNoShowSchema = {
   params: uuidParamSchema,
   body: z.object({
-    note: z.string().trim().max(500).optional().default(''),
+    note: z.string().trim().max(500).optional(),
+    no_show_note: z.string().trim().max(500).optional(),
   }),
 };

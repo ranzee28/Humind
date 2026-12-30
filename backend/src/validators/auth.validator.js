@@ -50,6 +50,26 @@ export const changePasswordSchema = {
     }),
 };
 
+export const forgotPasswordSchema = {
+  body: z.object({
+    email: z.string().trim().toLowerCase().email('Format email tidak valid.').max(160),
+    redirect_to: z.string().trim().url('URL redirect tidak valid.').optional(),
+  }),
+};
+
+export const resetPasswordSchema = {
+  body: z
+    .object({
+      new_password: z.string().min(6, 'Kata sandi baru minimal 6 karakter.').max(128),
+      access_token: z.string().trim().min(10).optional(),
+      code: z.string().trim().min(4).optional(),
+    })
+    .refine((d) => Boolean(d.access_token || d.code), {
+      message: 'Token atau kode pemulihan kata sandi wajib dikirim.',
+      path: ['access_token'],
+    }),
+};
+
 export const updateIdentitySchema = {
   body: z
     .object({
