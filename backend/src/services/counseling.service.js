@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { CRISIS_CARD_MESSAGE } from '../config/constants.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { decryptText, encryptText } from '../utils/encryption.js';
+import { emitToSession } from '../socket/index.js';
 
 async function loadSessionWithOwner(sessionId) {
   const { data: session, error } = await supabaseAdmin
@@ -87,7 +88,9 @@ export async function sendMessage(user, sessionId, { body }) {
     throw new AppError(500, 'Gagal mengirim pesan.');
   }
 
-  return { ...data, body };
+  const messagePayload = { ...data, body };
+  emitToSession(sessionId, 'message:new', messagePayload);
+  return messagePayload;
 }
 
 export async function triggerCrisisAlert(user, sessionId) {
@@ -114,7 +117,10 @@ export async function triggerCrisisAlert(user, sessionId) {
     throw new AppError(500, 'Gagal mengirim kartu rujukan krisis.');
   }
 
-  return { ...msg, body: CRISIS_CARD_MESSAGE };
+  const crisisPayload = { ...msg, body: CRISIS_CARD_MESSAGE };
+  emitToSession(sessionId, 'crisis:alert', crisisPayload);
+  emitToSession(sessionId, 'message:new', crisisPayload);
+  return crisisPayload;
 }
 
 export async function getSessionSummary(user, sessionId) {
@@ -272,6 +278,11 @@ export async function updateSessionStatus(user, sessionId, payload) {
     }
   }
 
+  emitToSession(sessionId, 'session:status', {
+    session_id: sessionId,
+    session_status: status,
+  });
+
   return data;
 }
 
@@ -297,12 +308,25 @@ export async function markSessionNoShow(user, sessionId, payload) {
     ? `Sesi ditandai No-Show oleh psikolog: ${note}`
     : 'Sesi ditandai No-Show karena klien tidak hadir melewati batas tunggu.';
 
-  await supabaseAdmin.from('chat_messages').insert({
+  const sysMsgRow = await supabaseAdmin
+    .from('chat_messages')
+    .insert({
+      session_id: sessionId,
+      sender_id: user.id,
+      sender_role: 'system',
+      message_body_enc: encryptText(sysMsg),
+      is_crisis_alert: false,
+    })
+    .select('id, session_id, sender_id, sender_role, is_crisis_alert, sent_at')
+    .single();
+
+  if (sysMsgRow.data) {
+    emitToSession(sessionId, 'message:new', { ...sysMsgRow.data, body: sysMsg });
+  }
+  emitToSession(sessionId, 'session:status', {
     session_id: sessionId,
-    sender_id: user.id,
-    sender_role: 'system',
-    message_body_enc: encryptText(sysMsg),
-    is_crisis_alert: false,
+    session_status: 'no_show',
+    no_show_note: note || null,
   });
 
   await supabaseAdmin.from('psychologist_earnings').delete().eq('session_id', sessionId).eq('status', 'pending');

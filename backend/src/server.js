@@ -1,18 +1,24 @@
+import http from 'node:http';
 import app from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { initSocket, closeSocket } from './socket/index.js';
 
-const server = app.listen(env.PORT, () => {
+const server = http.createServer(app);
+initSocket(server);
+
+server.listen(env.PORT, () => {
   logger.info(
     { port: env.PORT, env: env.NODE_ENV, paymentProvider: env.PAYMENT_PROVIDER },
-    `Humind Backend API berjalan di http://localhost:${env.PORT}/api/v1/health`
+    `Humind Backend API & Socket.IO berjalan di http://localhost:${env.PORT}/api/v1/health`
   );
 });
 
 function gracefulShutdown(signal) {
   logger.info({ signal }, 'Menerima sinyal berhenti, menutup server secara aman...');
+  closeSocket();
   server.close(() => {
-    logger.info('Server HTTP berhasil ditutup.');
+    logger.info('Server HTTP & Socket.IO berhasil ditutup.');
     process.exit(0);
   });
 
