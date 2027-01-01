@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -27,7 +27,13 @@ import {
 } from '@phosphor-icons/react';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
-import CallStagePanel from '../components/CallStagePanel';
+import LiveKitCallStage from '../../../components/counseling/LiveKitCallStage';
+import {
+  MessageReadTicks,
+  TypingIndicatorBanner,
+  getLatestPeerMessageIso,
+  isMessageReadByPeer,
+} from '../../../components/counseling/ChatDeliveryStatus';
 import Dass21PsychologistCard from '../components/Dass21PsychologistCard';
 import { findDass21ForPortalSession } from '../../../utils/dass21';
 import {
@@ -146,8 +152,16 @@ export default function PsychologistSessionRoomPage() {
   const [isChatMinimized, setIsChatMinimized] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [incomingPreviewToast, setIncomingPreviewToast] = useState(null);
+  const [peerTypingName, setPeerTypingName] = useState('');
+  const [clientReadUpToIso, setClientReadUpToIso] = useState(null);
   const prevMsgCountRef = useRef((session?.messages || []).length);
   const chatEndRef = useRef(null);
+  const publishDataRef = useRef(null);
+  const typingTimerRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
+  const peerTypingTimeoutRef = useRef(null);
+  const lastAckedClientMsgIsoRef = useRef(null);
+  const timerStateRef = useRef({ remainingSeconds: TOTAL_SESSION_SECONDS, isTimerRunning: false });
 
   // Resizable Split Pane (Left Media+Chat vs Right Clinical Notes)
   const splitContainerRef = useRef(null);
@@ -282,6 +296,144 @@ export default function PsychologistSessionRoomPage() {
     return () => clearInterval(interval);
   }, [isTimerRunning, session?.id, session?.session_status]);
 
+  // Keep latest timer values in ref for instant sync on participant join
+  useEffect(() => {
+    timerStateRef.current = { remainingSeconds, isTimerRunning };
+  }, [remainingSeconds, isTimerRunning]);
+
+  const broadcastTimerSync = useCallback((secs, running) => {
+    publishDataRef.current?.({
+      type: 'timer:sync',
+      remainingSeconds: secs,
+      isRunning: running,
+      sentAt: Date.now(),
+    });
+  }, []);
+
+  // Broadcast timer state saat toggle start/pause atau tiap 5 detik saat berjalan
+  useEffect(() => {
+    broadcastTimerSync(remainingSeconds, isTimerRunning);
+  }, [isTimerRunning, broadcastTimerSync]);
+
+  useEffect(() => {
+    if (!isTimerRunning) return;
+    if (remainingSeconds % 5 === 0 || remainingSeconds <= 5) {
+      broadcastTimerSync(remainingSeconds, true);
+    }
+  }, [remainingSeconds, isTimerRunning, broadcastTimerSync]);
+
+  // Typing signal helper (debounced)
+  const emitTypingStatus = useCallback(
+    (value) => {
+      const hasText = Boolean(String(value || '').trim());
+      if (typingTimerRef.current) {
+        clearTimeout(typingTimerRef.current);
+        typingTimerRef.current = null;
+      }
+      if (!hasText) {
+        lastTypingSentRef.current = 0;
+        publishDataRef.current?.({
+          type: 'chat:typing',
+          isTyping: false,
+          senderRole: 'psychologist',
+          senderName: profile?.full_name_with_title || 'Psikolog',
+        });
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastTypingSentRef.current > 1800) {
+        lastTypingSentRef.current = now;
+        publishDataRef.current?.({
+          type: 'chat:typing',
+          isTyping: true,
+          senderRole: 'psychologist',
+          senderName: profile?.full_name_with_title || 'Psikolog',
+        });
+      }
+
+      typingTimerRef.current = setTimeout(() => {
+        lastTypingSentRef.current = 0;
+        publishDataRef.current?.({
+          type: 'chat:typing',
+          isTyping: false,
+          senderRole: 'psychologist',
+          senderName: profile?.full_name_with_title || 'Psikolog',
+        });
+      }, 2500);
+    },
+    [profile?.full_name_with_title]
+  );
+
+  // Terima event Data Channel dari klien (typing & read receipt)
+  const handleRemoteDataEvent = useCallback(
+    (evt) => {
+      if (!evt || typeof evt !== 'object') return;
+      if (evt.type === 'chat:typing' && evt.senderRole === 'client') {
+        if (peerTypingTimeoutRef.current) {
+          clearTimeout(peerTypingTimeoutRef.current);
+          peerTypingTimeoutRef.current = null;
+        }
+        if (evt.isTyping) {
+          setPeerTypingName(evt.senderName || session?.client_display_name || 'Klien');
+          peerTypingTimeoutRef.current = setTimeout(() => {
+            setPeerTypingName('');
+          }, 4000);
+        } else {
+          setPeerTypingName('');
+        }
+      } else if (evt.type === 'chat:read' && evt.readerRole === 'client' && evt.readUpToIso) {
+        setClientReadUpToIso((prev) => {
+          if (!prev) return evt.readUpToIso;
+          return new Date(evt.readUpToIso).getTime() > new Date(prev).getTime()
+            ? evt.readUpToIso
+            : prev;
+        });
+      }
+    },
+    [session?.client_display_name]
+  );
+
+  const latestClientMsgIso = getLatestPeerMessageIso(session?.messages || [], 'client');
+
+  // Kirim read receipt otomatis saat chat terbuka & ada pesan klien
+  const sendReadReceipt = useCallback(
+    (force = false) => {
+      if (!latestClientMsgIso) return;
+      if (!force && lastAckedClientMsgIsoRef.current === latestClientMsgIso) return;
+      const sent = publishDataRef.current?.({
+        type: 'chat:read',
+        readUpToIso: latestClientMsgIso,
+        readerRole: 'psychologist',
+      });
+      if (sent) {
+        lastAckedClientMsgIsoRef.current = latestClientMsgIso;
+      }
+    },
+    [latestClientMsgIso]
+  );
+
+  useEffect(() => {
+    if (!isChatMinimized && latestClientMsgIso) {
+      sendReadReceipt(false);
+    }
+  }, [isChatMinimized, latestClientMsgIso, sendReadReceipt]);
+
+  const handleRemoteJoined = useCallback(() => {
+    const { remainingSeconds: secs, isTimerRunning: running } = timerStateRef.current;
+    broadcastTimerSync(secs, running);
+    if (!isChatMinimized) {
+      sendReadReceipt(true);
+    }
+  }, [broadcastTimerSync, isChatMinimized, sendReadReceipt]);
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      if (peerTypingTimeoutRef.current) clearTimeout(peerTypingTimeoutRef.current);
+    };
+  }, []);
+
   // Scroll chat to newest message & track unread incoming messages when minimized
   useEffect(() => {
     const msgs = session?.messages || [];
@@ -372,11 +524,19 @@ export default function PsychologistSessionRoomPage() {
   const isMinute40Warning =
     remainingSeconds > 5 * 60 && remainingSeconds <= 10 * 60;
 
-  const handleSendChat = (e) => {
+  const handleSendChat = async (e) => {
     e.preventDefault();
     if (!chatInput.trim() || isClosed) return;
-    sendSessionMessage(session.id, chatInput);
+    await sendSessionMessage(session.id, chatInput);
     setChatInput('');
+    emitTypingStatus('');
+  };
+
+  const handleSendChatFromFullscreen = async (text) => {
+    if (!text?.trim() || isClosed) return false;
+    const res = await sendSessionMessage(session.id, text);
+    emitTypingStatus('');
+    return res?.ok !== false;
   };
 
   const handleSavePrivateNote = (e) => {
@@ -638,19 +798,44 @@ export default function PsychologistSessionRoomPage() {
             </div>
           )}
 
-          {/* Video / Voice Stage (Real Local Camera/Mic + Zoom-like Settings) */}
+          {/* LiveKit 2-Way Video / Voice Stage */}
           {hasCallStage && (
-            <CallStagePanel
-              session={session}
-              profile={profile}
-              isAnon={isAnon}
-              isTimerRunning={isTimerRunning}
+            <LiveKitCallStage
+              sessionId={session.id}
+              counselingMethod={session.counseling_method}
+              isClosed={isClosed}
+              localRole="psychologist"
+              localLabel={profile?.full_name_with_title || 'Praktisi'}
+              remoteLabel={session.client_display_name || 'Klien'}
+              remoteIsAnonymous={isAnon}
+              allowScreenShare
               chatCollapsed={chatCollapsed}
               audioFallbackMode={audioFallbackMode}
               onToggleAudioFallback={() => setAudioFallbackMode((prev) => !prev)}
               incomingPreviewToast={incomingPreviewToast}
               onDismissToast={() => setIncomingPreviewToast(null)}
               onOpenChatFromNotif={handleOpenChatFromNotif}
+              onDataChannelReady={(fn) => {
+                publishDataRef.current = fn;
+                if (fn) {
+                  const { remainingSeconds: secs, isTimerRunning: running } = timerStateRef.current;
+                  fn({ type: 'timer:sync', remainingSeconds: secs, isRunning: running, sentAt: Date.now() });
+                  if (!isChatMinimized) sendReadReceipt(true);
+                }
+              }}
+              onRemoteDataEvent={handleRemoteDataEvent}
+              onRemoteParticipantJoined={handleRemoteJoined}
+              messages={session.messages || []}
+              onSendChat={handleSendChatFromFullscreen}
+              onTypingInput={emitTypingStatus}
+              peerTypingName={peerTypingName}
+              peerReadUpToIso={clientReadUpToIso}
+              latestPeerMessageIso={latestClientMsgIso}
+              fullscreenUnreadCount={unreadCount}
+              onFullscreenChatOpened={() => {
+                setUnreadCount(0);
+                sendReadReceipt(true);
+              }}
             />
           )}
 
@@ -753,6 +938,12 @@ export default function PsychologistSessionRoomPage() {
                     }
 
                     const isMe = msg.sender_role === 'psychologist';
+                    const isRead = isMe
+                      ? isMessageReadByPeer(msg, {
+                          peerReadUpToIso: clientReadUpToIso,
+                          latestPeerMessageIso: latestClientMsgIso,
+                        })
+                      : false;
                     return (
                       <div
                         key={msg.id}
@@ -767,8 +958,11 @@ export default function PsychologistSessionRoomPage() {
                         >
                           <p>{msg.body}</p>
                         </div>
-                        <span className="text-[10px] text-humind-neutral-400 mt-1 px-1 tabular-nums-clean">
-                          {isMe ? 'Anda' : session.client_display_name} · {formatMessageTime(msg.sent_at)}
+                        <span className="text-[10px] text-humind-neutral-400 mt-1 px-1 inline-flex items-center tabular-nums-clean">
+                          <span>
+                            {isMe ? 'Anda' : session.client_display_name} · {formatMessageTime(msg.sent_at)}
+                          </span>
+                          {isMe && <MessageReadTicks isRead={isRead} />}
                         </span>
                       </div>
                     );
@@ -781,6 +975,8 @@ export default function PsychologistSessionRoomPage() {
                 <div ref={chatEndRef} />
               </div>
 
+              {peerTypingName && <TypingIndicatorBanner peerName={peerTypingName} />}
+
               <form
                 onSubmit={handleSendChat}
                 className="p-3 sm:p-4 bg-white border-t border-humind-neutral-100 flex items-center gap-2"
@@ -788,7 +984,10 @@ export default function PsychologistSessionRoomPage() {
                 <input
                   type="text"
                   value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
+                  onChange={(e) => {
+                    setChatInput(e.target.value);
+                    emitTypingStatus(e.target.value);
+                  }}
                   disabled={isClosed}
                   placeholder={
                     isClosed

@@ -466,6 +466,7 @@ function SessionSummaryModal({ session, review, onOpenReview, onClose }) {
 
 function SessionCard({ session, review, dassSubmitted, onOpenSummary, onOpenReview }) {
   const isCompleted = session.session_status === 'completed';
+  const isOngoing = session.session_status === 'ongoing';
   const isPsychologistSession = session.practitioner?.provider_type !== 'counselor';
   const dassSubmission = !isCompleted && isPsychologistSession && dassSubmitted
     ? { submitted: true }
@@ -506,8 +507,12 @@ function SessionCard({ session, review, dassSubmitted, onOpenSummary, onOpenRevi
             </Link>
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={isCompleted ? 'success' : 'sipp'} size="sm" icon={isCompleted ? CheckCircle : CalendarBlank}>
-                  {isCompleted ? 'Selesai' : 'Terjadwal'}
+                <Badge
+                  variant={isCompleted ? 'success' : isOngoing ? 'primary' : 'sipp'}
+                  size="sm"
+                  icon={isCompleted ? CheckCircle : CalendarBlank}
+                >
+                  {isCompleted ? 'Selesai' : isOngoing ? 'Sedang Berlangsung' : 'Terjadwal'}
                 </Badge>
                 <span className="text-[11px] font-medium text-humind-neutral-500 tabular-nums-clean">
                   Sesi {session.session_number} dari {session.total_sessions}
@@ -618,6 +623,17 @@ function SessionCard({ session, review, dassSubmitted, onOpenSummary, onOpenRevi
                 </>
               )}
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-humind-neutral-500 pt-0.5">
+              <span className="tabular-nums-clean">Order: {session.order_number}</span>
+              <Link
+                to={`/ruang-sesi/${session.id}`}
+                className="inline-flex items-center gap-1 font-semibold text-humind-cobalt hover:underline"
+              >
+                <ChatCircleText weight="fill" className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lihat Riwayat Chat</span>
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="pt-4 border-t border-humind-neutral-100 space-y-3">
@@ -665,14 +681,25 @@ function SessionCard({ session, review, dassSubmitted, onOpenSummary, onOpenRevi
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-humind-neutral-500">
-              <span className="tabular-nums-clean">Order: {session.order_number}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-humind-neutral-500">
+                <span className="tabular-nums-clean">Order: {session.order_number}</span>
+                <Link
+                  to={profilePath}
+                  className="inline-flex items-center gap-1 font-semibold text-humind-cobalt hover:underline"
+                >
+                  <span>Lihat Profil Praktisi</span>
+                  <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
               <Link
-                to={profilePath}
-                className="inline-flex items-center gap-1 font-semibold text-humind-cobalt hover:underline"
+                to={`/ruang-sesi/${session.id}`}
+                className="shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-humind-cobalt rounded-full"
               >
-                <span>Lihat Profil Praktisi</span>
-                <ArrowUpRight weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                <ActionPill tone={isOngoing ? 'cobalt' : 'ink'} size="sm">
+                  {isOngoing ? 'Lanjutkan Sesi' : 'Masuk Ruang Sesi'}
+                </ActionPill>
               </Link>
             </div>
           </div>

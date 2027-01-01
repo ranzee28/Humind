@@ -19,6 +19,7 @@ const Dass21Page = lazy(() => import('../features/checkout/Dass21Page'));
 const WellnessPage = lazy(() => import('../features/wellness/WellnessPage'));
 const GroundingPage = lazy(() => import('../features/wellness/GroundingPage'));
 const MySchedulesPage = lazy(() => import('../features/schedules/MySchedulesPage'));
+const ClientSessionRoomPage = lazy(() => import('../features/counseling/ClientSessionRoomPage'));
 const ClientAccountPage = lazy(() => import('../features/account/ClientAccountPage'));
 const AuthPage = lazy(() => import('../features/auth/AuthPage'));
 const ForgotPasswordPage = lazy(() => import('../features/auth/ForgotPasswordPage'));
@@ -178,6 +179,19 @@ export default function AppRoutes() {
         <Route path="/register" element={<AuthPage initialMode="register" />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+        {/* Ruang Sesi Telekonseling Sisi Klien (Focused Full-Screen Workspace) */}
+        <Route
+          path="/ruang-sesi/:sessionId"
+          element={
+            <RequireRole
+              allowedRoles={['client']}
+              notice="Masuk terlebih dahulu untuk membuka ruang sesi konselingmu."
+            >
+              <ClientSessionRoomPage />
+            </RequireRole>
+          }
+        />
 
 {/* Admin Panel (Role: 'admin') */}
 <Route
