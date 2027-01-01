@@ -241,6 +241,14 @@ function mapEarningLedgerRow(raw) {
 
 const PsychologistPortalContext = createContext(null);
 
+function appendUniqueMessage(existingMessages = [], incoming) {
+  if (!incoming) return existingMessages;
+  if (incoming.id && existingMessages.some((m) => m?.id === incoming.id)) {
+    return existingMessages;
+  }
+  return [...existingMessages, incoming];
+}
+
 export function PsychologistPortalProvider({ children }) {
   const { user, updateProfile: updateAuthProfile } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
@@ -580,7 +588,9 @@ export function PsychologistPortalProvider({ children }) {
       const newMsg = res?.data;
       setSessions((prev) =>
         prev.map((s) =>
-          s.id === sessionId ? { ...s, messages: [...(s.messages || []), newMsg] } : s
+          s.id === sessionId
+            ? { ...s, messages: appendUniqueMessage(s.messages || [], newMsg) }
+            : s
         )
       );
       return { ok: true, message: newMsg };
@@ -599,7 +609,7 @@ export function PsychologistPortalProvider({ children }) {
             ? {
                 ...s,
                 is_crisis_alert: true,
-                messages: crisisMsg ? [...(s.messages || []), crisisMsg] : s.messages,
+                messages: appendUniqueMessage(s.messages || [], crisisMsg),
               }
             : s
         )
@@ -609,6 +619,59 @@ export function PsychologistPortalProvider({ children }) {
       return { ok: false, error: err?.message || 'Gagal mengirim kartu rujukan krisis.' };
     }
   }, []);
+
+  const applyIncomingSessionMessage = useCallback((sessionId, message) => {
+    if (!sessionId || !message) return;
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              is_crisis_alert: s.is_crisis_alert || Boolean(message.is_crisis_alert),
+              messages: appendUniqueMessage(s.messages || [], message),
+            }
+          : s
+      )
+    );
+  }, []);
+
+  const applyIncomingCrisisAlert = useCallback((sessionId, crisisPayload) => {
+    if (!sessionId) return;
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              is_crisis_alert: true,
+              messages: crisisPayload
+                ? appendUniqueMessage(s.messages || [], crisisPayload)
+                : s.messages,
+            }
+          : s
+      )
+    );
+  }, []);
+
+  const applyIncomingSessionStatus = useCallback(
+    (sessionId, payload) => {
+      if (!sessionId || !payload?.session_status) return;
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id !== sessionId) return s;
+          return {
+            ...s,
+            session_status: payload.session_status,
+            no_show_note:
+              payload.no_show_note !== undefined ? payload.no_show_note || '' : s.no_show_note,
+          };
+        })
+      );
+      if (payload.session_status === 'completed') {
+        refreshEarningsAndPayouts();
+      }
+    },
+    [refreshEarningsAndPayouts]
+  );
 
   const toggleCrisisFlag = useCallback((sessionId) => {
     setSessions((prev) =>
@@ -773,6 +836,9 @@ export function PsychologistPortalProvider({ children }) {
       markSessionNoShow,
       sendSessionMessage,
       triggerCrisisAlert,
+      applyIncomingSessionMessage,
+      applyIncomingCrisisAlert,
+      applyIncomingSessionStatus,
       toggleCrisisFlag,
       submitAdminRequest,
       requestPayout,
@@ -801,6 +867,9 @@ export function PsychologistPortalProvider({ children }) {
     markSessionNoShow,
     sendSessionMessage,
     triggerCrisisAlert,
+    applyIncomingSessionMessage,
+    applyIncomingCrisisAlert,
+    applyIncomingSessionStatus,
     toggleCrisisFlag,
     submitAdminRequest,
     requestPayout,

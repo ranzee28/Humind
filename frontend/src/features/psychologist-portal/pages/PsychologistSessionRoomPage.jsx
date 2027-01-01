@@ -36,6 +36,7 @@ import {
 } from '../context/PsychologistPortalContext';
 import { COUNSELING_DURATION_MINUTES } from '../../../data/specialties';
 import { EMERGENCY_HOTLINES } from '../../../components/layout/EmergencyBanner';
+import { subscribeToSessionRoom } from '../../../lib/socketClient';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 const TOTAL_SESSION_SECONDS = COUNSELING_DURATION_MINUTES * 60; // 3000s (50m)
@@ -89,20 +90,49 @@ export default function PsychologistSessionRoomPage() {
     savePrivateClinicalNote,
     sendSessionMessage,
     triggerCrisisAlert,
+    applyIncomingSessionMessage,
+    applyIncomingCrisisAlert,
+    applyIncomingSessionStatus,
   } = usePsychologistPortal();
 
   const session = sessions.find((s) => s.id === sessionId) || null;
   const previousSessions = getPreviousSessionsForClient(session);
   const dassSubmission = null;
+  const [socketStatus, setSocketStatus] = useState('connecting');
 
   useEffect(() => {
     if (!sessionId) return undefined;
     loadSessionWorkspace(sessionId);
+
+    const unsubscribe = subscribeToSessionRoom(sessionId, {
+      onMessage: (msg) => applyIncomingSessionMessage(sessionId, msg),
+      onCrisisAlert: (payload) => applyIncomingCrisisAlert(sessionId, payload),
+      onSessionStatus: (payload) => applyIncomingSessionStatus(sessionId, payload),
+      onConnectionChange: (status, meta) => {
+        setSocketStatus(status);
+        if (status === 'connected' && meta?.isReconnect) {
+          loadSessionWorkspace(sessionId);
+        }
+      },
+    });
+
+    return () => unsubscribe();
+  }, [
+    sessionId,
+    loadSessionWorkspace,
+    applyIncomingSessionMessage,
+    applyIncomingCrisisAlert,
+    applyIncomingSessionStatus,
+  ]);
+
+  // Fallback polling ringan hanya saat Socket.IO sedang tidak terhubung
+  useEffect(() => {
+    if (!sessionId || socketStatus === 'connected') return undefined;
     const interval = window.setInterval(() => {
       loadSessionWorkspace(sessionId);
-    }, 5000);
+    }, 15000);
     return () => window.clearInterval(interval);
-  }, [sessionId, loadSessionWorkspace]);
+  }, [sessionId, socketStatus, loadSessionWorkspace]);
 
   // 50-minute deterministic timer state
   const [remainingSeconds, setRemainingSeconds] = useState(TOTAL_SESSION_SECONDS);
@@ -423,6 +453,36 @@ export default function PsychologistSessionRoomPage() {
                 <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium text-humind-neutral-500">
                   <LockSimple weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
                   <span>Terenkripsi</span>
+                </span>
+                <span
+                  className={`hidden md:inline-flex items-center gap-1 text-[11px] font-medium ${
+                    socketStatus === 'connected'
+                      ? 'text-humind-wellness-700'
+                      : 'text-humind-neutral-500'
+                  }`}
+                  title={
+                    socketStatus === 'connected'
+                      ? 'Chat real-time terhubung'
+                      : 'Menyambungkan ulang ke chat real-time (sinkronisasi cadangan aktif)'
+                  }
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      socketStatus === 'connected'
+                        ? 'bg-humind-wellness-500'
+                        : socketStatus === 'connecting'
+                          ? 'bg-amber-400 animate-pulse'
+                          : 'bg-humind-neutral-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {socketStatus === 'connected'
+                      ? 'Live'
+                      : socketStatus === 'connecting'
+                        ? 'Menghubungkan'
+                        : 'Sinkron cadangan'}
+                  </span>
                 </span>
               </div>
               <p className="text-[11px] text-humind-neutral-500 truncate mt-0.5">
