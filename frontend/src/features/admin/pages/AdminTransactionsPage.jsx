@@ -1,53 +1,27 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
+import { DownloadSimple } from '@phosphor-icons/react';
 import { adminApi } from '../../../lib/humindApi';
+import {
+  exportRowsToCSV,
+  formatCurrencyIDR,
+  formatDateTimeID,
+} from '../utils/adminFormat';
 
-const ITEMS_PER_PAGE = 5;
+const ITEMS_PER_PAGE = 8;
 
 const statusConfig = {
-  paid: {
-    label: 'Berhasil',
-    style: 'bg-emerald-50 text-emerald-700',
-  },
-  pending: {
-    label: 'Menunggu Pembayaran',
-    style: 'bg-amber-50 text-amber-700',
-  },
-  refunded: {
-    label: 'Dikembalikan',
-    style: 'bg-slate-100 text-slate-600',
-  },
-  failed: {
-    label: 'Gagal',
-    style: 'bg-rose-50 text-rose-600',
-  },
-};
-
-const formatCurrency = (value) =>
-  new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    maximumFractionDigits: 0,
-  }).format(value);
-
-const formatDateTime = (value) => {
-  if (!value) return '-';
-
-  return new Date(value).toLocaleString('id-ID', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  paid: { label: 'Berhasil', style: 'bg-emerald-50 text-emerald-700' },
+  pending: { label: 'Menunggu Pembayaran', style: 'bg-amber-50 text-amber-700' },
+  expired: { label: 'Kedaluwarsa', style: 'bg-orange-50 text-orange-700' },
+  refunded: { label: 'Dikembalikan', style: 'bg-slate-100 text-slate-600' },
+  failed: { label: 'Gagal', style: 'bg-rose-50 text-rose-600' },
 };
 
 function TransactionStatus({ status }) {
   const config = statusConfig[status] || {
-    label: status,
+    label: status || '-',
     style: 'bg-slate-100 text-slate-600',
   };
-
   return (
     <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${config.style}`}>
       {config.label}
@@ -55,22 +29,21 @@ function TransactionStatus({ status }) {
   );
 }
 
-function TransactionModal({ transaction, onClose, onUpdateStatus }) {
+function TransactionModal({ transaction, onClose }) {
   if (!transaction) return null;
 
   const details = [
-    ['ID Transaksi', transaction.id],
-    ['ID Jadwal', transaction.scheduleId],
-    ['Nama Klien', transaction.clientName],
-    ['Email Klien', transaction.clientEmail],
-    ['Psikolog', transaction.psychologistName],
-    ['Tanggal Konseling', transaction.date],
-    ['Waktu Konseling', transaction.time],
+    ['Referensi Gateway', transaction.ref],
+    ['Nomor Order', transaction.orderNumber],
+    ['Jumlah Sesi', `${transaction.totalSessions} sesi`],
+    ['Status Order', transaction.orderStatus || '-'],
     ['Metode Pembayaran', transaction.method],
-    ['Penyedia Pembayaran', transaction.provider],
-    ['Nominal', formatCurrency(transaction.amount)],
-    ['Waktu Transaksi', formatDateTime(transaction.createdAt)],
-    ['Waktu Pembayaran', formatDateTime(transaction.paidAt)],
+    ['Harga Normal', formatCurrencyIDR(transaction.originalPrice)],
+    ['Diskon Bundling', `${transaction.discountPercentage}%`],
+    ['Nominal Dibayar', formatCurrencyIDR(transaction.amount)],
+    ['Waktu Transaksi', formatDateTimeID(transaction.createdAt)],
+    ['Batas Waktu Bayar', formatDateTimeID(transaction.expiresAt)],
+    ['Waktu Pembayaran', formatDateTimeID(transaction.paidAt)],
   ];
 
   return (
@@ -80,18 +53,13 @@ function TransactionModal({ transaction, onClose, onUpdateStatus }) {
     >
       <div
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
           <div>
-            <h2 className="text-lg font-bold text-slate-800">
-              Detail Transaksi
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {transaction.id}
-            </p>
+            <h2 className="text-lg font-bold text-slate-800">Detail Transaksi</h2>
+            <p className="mt-1 text-xs text-slate-500">{transaction.ref}</p>
           </div>
-
           <button
             type="button"
             onClick={onClose}
@@ -104,9 +72,7 @@ function TransactionModal({ transaction, onClose, onUpdateStatus }) {
 
         <div className="space-y-5 p-6">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-slate-600">
-              Status Transaksi
-            </span>
+            <span className="text-sm font-semibold text-slate-600">Status Transaksi</span>
             <TransactionStatus status={transaction.status} />
           </div>
 
@@ -114,34 +80,16 @@ function TransactionModal({ transaction, onClose, onUpdateStatus }) {
             {details.map(([label, value]) => (
               <div key={label} className="rounded-xl bg-slate-50 p-4">
                 <p className="text-xs text-slate-500">{label}</p>
-                <p className="mt-2 break-words text-sm font-semibold text-slate-800">
-                  {value}
-                </p>
+                <p className="mt-1.5 break-words text-sm font-semibold text-slate-800">{value}</p>
               </div>
             ))}
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-5">
-            {transaction.status === 'pending' && (
-              <button
-                type="button"
-                onClick={() => onUpdateStatus(transaction.id, 'paid')}
-                className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
-              >
-                Tandai Berhasil
-              </button>
-            )}
+          <p className="rounded-xl border border-blue-100 bg-blue-50/70 p-3 text-xs text-blue-700">
+            Status pembayaran diperbarui otomatis melalui webhook Midtrans dan tidak dapat diubah manual dari panel admin.
+          </p>
 
-            {transaction.status === 'paid' && (
-              <button
-                type="button"
-                onClick={() => onUpdateStatus(transaction.id, 'refunded')}
-                className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50"
-              >
-                Proses Pengembalian
-              </button>
-            )}
-
+          <div className="flex justify-end border-t border-slate-100 pt-4">
             <button
               type="button"
               onClick={onClose}
@@ -158,6 +106,8 @@ function TransactionModal({ transaction, onClose, onUpdateStatus }) {
 
 export default function AdminTransactionsPage() {
   const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [methodFilter, setMethodFilter] = useState('all');
@@ -166,6 +116,8 @@ export default function AdminTransactionsPage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError('');
     adminApi
       .listTransactions()
       .then((res) => {
@@ -173,75 +125,64 @@ export default function AdminTransactionsPage() {
         const rows = Array.isArray(res?.data) ? res.data : [];
         setTransactions(
           rows.map((t) => ({
-            id: t.payment_gateway_ref || t.id.slice(0, 8),
-            scheduleId: t.counseling_orders?.order_number || '-',
-            clientName: `Order ${t.counseling_orders?.order_number || '-'}`,
-            clientEmail: `${t.counseling_orders?.total_sessions || 1} sesi`,
-            psychologistName: 'Humind Konseling',
-            date: String(t.created_at || '').slice(0, 10) || '-',
-            time: String(t.created_at || '').slice(11, 16) || '-',
+            id: t.id,
+            ref: t.payment_gateway_ref || t.id.slice(0, 8),
+            orderNumber: t.counseling_orders?.order_number || '-',
+            orderStatus: t.counseling_orders?.order_status || '-',
+            totalSessions: Number(t.counseling_orders?.total_sessions || 1),
             method: t.payment_method || 'QRIS',
-            provider: 'Midtrans',
+            originalPrice: Number(t.original_price_idr || t.gross_amount_idr || 0),
+            discountPercentage: Number(t.discount_percentage || 0),
             amount: Number(t.gross_amount_idr || 0),
-            status: t.payment_status === 'expired' ? 'failed' : t.payment_status,
+            status: t.payment_status || 'pending',
             createdAt: t.created_at,
+            expiresAt: t.expires_at,
             paidAt: t.paid_at,
           }))
         );
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) setError(err?.message || 'Gagal memuat daftar transaksi.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
   }, []);
 
+  const availableMethods = useMemo(() => {
+    const set = new Set(transactions.map((t) => t.method).filter(Boolean));
+    return Array.from(set);
+  }, [transactions]);
+
   const filteredTransactions = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-
     return transactions.filter((item) => {
       const matchesSearch =
-        item.id.toLowerCase().includes(keyword) ||
-        item.scheduleId.toLowerCase().includes(keyword) ||
-        item.clientName.toLowerCase().includes(keyword) ||
-        item.clientEmail.toLowerCase().includes(keyword) ||
-        item.psychologistName.toLowerCase().includes(keyword);
-
-      const matchesStatus =
-        statusFilter === 'all' || item.status === statusFilter;
-
-      const matchesMethod =
-        methodFilter === 'all' || item.method === methodFilter;
-
+        !keyword ||
+        item.ref.toLowerCase().includes(keyword) ||
+        item.orderNumber.toLowerCase().includes(keyword) ||
+        item.method.toLowerCase().includes(keyword);
+      const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
+      const matchesMethod = methodFilter === 'all' || item.method === methodFilter;
       return matchesSearch && matchesStatus && matchesMethod;
     });
   }, [transactions, search, statusFilter, methodFilter]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredTransactions.length / ITEMS_PER_PAGE)
-  );
-
+  const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / ITEMS_PER_PAGE));
   const paginatedTransactions = filteredTransactions.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
     currentPage * ITEMS_PER_PAGE
   );
 
-  const paidTransactions = transactions.filter(
-    (item) => item.status === 'paid'
+  const paidTransactions = transactions.filter((item) => item.status === 'paid');
+  const pendingTransactions = transactions.filter((item) => item.status === 'pending');
+  const expiredOrFailedTransactions = transactions.filter(
+    (item) => item.status === 'expired' || item.status === 'failed'
   );
-
-  const pendingTransactions = transactions.filter(
-    (item) => item.status === 'pending'
-  );
-
-  const refundedTransactions = transactions.filter(
-    (item) => item.status === 'refunded'
-  );
-
-  const totalPaid = paidTransactions.reduce(
-    (total, item) => total + item.amount,
-    0
-  );
+  const totalPaid = paidTransactions.reduce((sum, item) => sum + item.amount, 0);
 
   const statistics = [
     {
@@ -252,56 +193,19 @@ export default function AdminTransactionsPage() {
     {
       label: 'Pembayaran Berhasil',
       value: paidTransactions.length,
-      description: formatCurrency(totalPaid),
+      description: formatCurrencyIDR(totalPaid),
     },
     {
       label: 'Menunggu Pembayaran',
       value: pendingTransactions.length,
-      description: 'Transaksi belum dibayar',
+      description: 'Menunggu konfirmasi Midtrans',
     },
     {
-      label: 'Pengembalian Dana',
-      value: refundedTransactions.length,
-      description: 'Transaksi telah dikembalikan',
+      label: 'Kedaluwarsa / Gagal',
+      value: expiredOrFailedTransactions.length,
+      description: 'Tidak selesai dibayar',
     },
   ];
-
-  const updateStatus = (id, newStatus) => {
-    const message =
-      newStatus === 'paid'
-        ? 'menandai transaksi ini sebagai berhasil'
-        : 'memproses pengembalian dana transaksi ini';
-
-    if (!window.confirm(`Yakin ingin ${message}?`)) return;
-
-    setTransactions((previous) =>
-      previous.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              status: newStatus,
-              paidAt:
-                newStatus === 'paid'
-                  ? new Date().toISOString()
-                  : item.paidAt,
-            }
-          : item
-      )
-    );
-
-    setSelectedTransaction((previous) =>
-      previous?.id === id
-        ? {
-            ...previous,
-            status: newStatus,
-            paidAt:
-              newStatus === 'paid'
-                ? new Date().toISOString()
-                : previous.paidAt,
-          }
-        : previous
-    );
-  };
 
   const resetFilters = () => {
     setSearch('');
@@ -312,68 +216,50 @@ export default function AdminTransactionsPage() {
 
   const exportCSV = () => {
     const headers = [
-      'ID Transaksi',
-      'ID Jadwal',
-      'Nama Klien',
-      'Email',
-      'Psikolog',
-      'Nominal',
+      'Referensi Gateway',
+      'Nomor Order',
+      'Jumlah Sesi',
       'Metode',
-      'Provider',
+      'Harga Normal',
+      'Diskon (%)',
+      'Nominal Final',
       'Status',
-      'Tanggal Transaksi',
+      'Waktu Transaksi',
+      'Waktu Bayar',
     ];
-
     const rows = filteredTransactions.map((item) => [
-      item.id,
-      item.scheduleId,
-      item.clientName,
-      item.clientEmail,
-      item.psychologistName,
-      item.amount,
+      item.ref,
+      item.orderNumber,
+      item.totalSessions,
       item.method,
-      item.provider,
+      item.originalPrice,
+      item.discountPercentage,
+      item.amount,
       statusConfig[item.status]?.label || item.status,
-      item.createdAt,
+      item.createdAt || '',
+      item.paidAt || '',
     ]);
-
-    const csvContent = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')
-      )
-      .join('\n');
-
-    const blob = new Blob(['\uFEFF' + csvContent], {
-      type: 'text/csv;charset=utf-8;',
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = 'data-transaksi-humind.csv';
-    link.click();
-
-    URL.revokeObjectURL(url);
+    exportRowsToCSV('data-transaksi-humind.csv', headers, rows);
   };
 
   return (
     <div className="space-y-7">
-
       {/* Heading */}
       <section>
-        <p className="text-sm text-humind-neutral-500">
-          Administration / Transaksi
-        </p>
-
+        <p className="text-sm text-humind-neutral-500">Administration / Transaksi</p>
         <h1 className="mt-1 text-2xl font-bold text-humind-ink sm:text-3xl">
-          Manajemen Transaksi
+          Monitoring Transaksi
         </h1>
-
-        <p className="mt-2 text-sm text-humind-neutral-500">
-          Pantau dan kelola seluruh transaksi pembayaran konseling Humind.
+        <p className="mt-1 text-sm text-humind-neutral-500">
+          Status pembayaran Midtrans QRIS diperbarui otomatis melalui webhook.
         </p>
       </section>
+
+      {error && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
 
       {/* Statistics */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -382,85 +268,75 @@ export default function AdminTransactionsPage() {
             key={item.label}
             className="rounded-2xl border border-humind-neutral-200 bg-white p-5 shadow-sm"
           >
-            <p className="text-sm text-humind-neutral-500">
-              {item.label}
-            </p>
-
-            <h2 className="mt-2 text-3xl font-bold text-humind-ink">
-              {item.value}
-            </h2>
-
-            <p className="mt-2 text-xs text-humind-neutral-400">
-              {item.description}
-            </p>
+            <p className="text-sm text-humind-neutral-500">{item.label}</p>
+            <h2 className="mt-2 text-3xl font-bold text-humind-ink">{item.value}</h2>
+            <p className="mt-2 text-xs text-humind-neutral-400">{item.description}</p>
           </div>
         ))}
       </section>
 
-      {/* Transaction Table */}
+      {/* Table */}
       <section className="overflow-hidden rounded-2xl border border-humind-neutral-200 bg-white shadow-sm">
-
         <div className="border-b border-humind-neutral-100 p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
-              <h2 className="text-lg font-bold text-humind-ink">
-                Daftar Transaksi
-              </h2>
+              <h2 className="text-lg font-bold text-humind-ink">Daftar Transaksi</h2>
               <p className="mt-1 text-sm text-humind-neutral-500">
-                Periksa dan kelola pembayaran pengguna.
+                Riwayat seluruh tagihan dan status pelunasan.
               </p>
             </div>
-
             <button
               type="button"
               onClick={exportCSV}
-              className="rounded-xl bg-humind-cobalt px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-humind-cobalt px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
             >
+              <DownloadSimple size={18} />
               Ekspor CSV
             </button>
           </div>
 
-          {/* Search and Filters */}
           <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
             <input
               type="search"
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
+              onChange={(e) => {
+                setSearch(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Cari ID transaksi, klien, atau jadwal..."
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              placeholder="Cari referensi transaksi atau nomor order..."
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-humind-cobalt focus:ring-2 focus:ring-blue-100"
             />
 
             <select
               value={statusFilter}
-              onChange={(event) => {
-                setStatusFilter(event.target.value);
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-humind-cobalt"
             >
               <option value="all">Semua Status</option>
               <option value="paid">Berhasil</option>
               <option value="pending">Menunggu Pembayaran</option>
-              <option value="refunded">Dikembalikan</option>
+              <option value="expired">Kedaluwarsa</option>
               <option value="failed">Gagal</option>
+              <option value="refunded">Dikembalikan</option>
             </select>
 
             <select
               value={methodFilter}
-              onChange={(event) => {
-                setMethodFilter(event.target.value);
+              onChange={(e) => {
+                setMethodFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-humind-cobalt"
             >
-              <option value="all">Semua Metode Pembayaran</option>
-              <option value="Transfer Bank">Transfer Bank</option>
-              <option value="E-Wallet">E-Wallet</option>
-              <option value="Virtual Account">Virtual Account</option>
-              <option value="QRIS">QRIS</option>
+              <option value="all">Semua Metode</option>
+              {availableMethods.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -475,14 +351,13 @@ export default function AdminTransactionsPage() {
           </div>
         </div>
 
-        {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-left">
+          <table className="w-full min-w-[950px] text-left">
             <thead className="bg-slate-50">
               <tr className="text-xs uppercase tracking-wide text-slate-500">
-                <th className="px-6 py-4 font-semibold">ID Transaksi</th>
-                <th className="px-6 py-4 font-semibold">Klien</th>
-                <th className="px-6 py-4 font-semibold">Tanggal</th>
+                <th className="px-6 py-4 font-semibold">Referensi / Order</th>
+                <th className="px-6 py-4 font-semibold">Sesi</th>
+                <th className="px-6 py-4 font-semibold">Waktu Transaksi</th>
                 <th className="px-6 py-4 font-semibold">Metode</th>
                 <th className="px-6 py-4 font-semibold">Nominal</th>
                 <th className="px-6 py-4 font-semibold">Status</th>
@@ -491,65 +366,66 @@ export default function AdminTransactionsPage() {
             </thead>
 
             <tbody className="divide-y divide-slate-100">
-              {paginatedTransactions.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/70">
-                  <td className="px-6 py-4">
-                    <p className="text-sm font-semibold text-humind-cobalt">
-                      {item.id}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.scheduleId}
-                    </p>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <p className="text-sm font-semibold text-slate-800">
-                      {item.clientName}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.clientEmail}
-                    </p>
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    {formatDateTime(item.createdAt)}
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <p className="text-sm font-semibold text-slate-700">
-                      {item.method}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.provider}
-                    </p>
-                  </td>
-
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-800">
-                    {formatCurrency(item.amount)}
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <TransactionStatus status={item.status} />
-                  </td>
-
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTransaction(item)}
-                      className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-                    >
-                      Detail
-                    </button>
+              {loading && (
+                <tr>
+                  <td colSpan="7" className="px-6 py-12 text-center text-sm text-slate-400">
+                    Memuat transaksi...
                   </td>
                 </tr>
-              ))}
+              )}
 
-              {paginatedTransactions.length === 0 && (
+              {!loading &&
+                paginatedTransactions.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/70">
+                    <td className="px-6 py-4">
+                      <p className="text-sm font-semibold text-humind-cobalt">{item.ref}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{item.orderNumber}</p>
+                    </td>
+
+                    <td className="px-6 py-4 text-sm text-slate-700">
+                      {item.totalSessions} sesi
+                    </td>
+
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {formatDateTimeID(item.createdAt)}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <p className="text-sm font-semibold text-slate-700">{item.method}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">Midtrans</p>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <p className="text-sm font-semibold text-slate-800">
+                        {formatCurrencyIDR(item.amount)}
+                      </p>
+                      {item.discountPercentage > 0 && (
+                        <p className="mt-0.5 text-xs text-emerald-600">
+                          Diskon {item.discountPercentage}%
+                        </p>
+                      )}
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <TransactionStatus status={item.status} />
+                    </td>
+
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTransaction(item)}
+                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      >
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+
+              {!loading && paginatedTransactions.length === 0 && (
                 <tr>
                   <td colSpan="7" className="px-6 py-14 text-center">
-                    <p className="font-semibold text-slate-600">
-                      Transaksi tidak ditemukan
-                    </p>
+                    <p className="font-semibold text-slate-600">Transaksi tidak ditemukan</p>
                     <p className="mt-1 text-sm text-slate-400">
                       Coba ubah kata kunci atau filter pencarian.
                     </p>
@@ -564,14 +440,9 @@ export default function AdminTransactionsPage() {
         <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-500">
             Menampilkan{' '}
-            {filteredTransactions.length === 0
-              ? 0
-              : (currentPage - 1) * ITEMS_PER_PAGE + 1}
+            {filteredTransactions.length === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1}
             {' - '}
-            {Math.min(
-              currentPage * ITEMS_PER_PAGE,
-              filteredTransactions.length
-            )}
+            {Math.min(currentPage * ITEMS_PER_PAGE, filteredTransactions.length)}
             {' dari '}
             {filteredTransactions.length} transaksi
           </p>
@@ -585,11 +456,9 @@ export default function AdminTransactionsPage() {
             >
               Sebelumnya
             </button>
-
             <span className="px-2 text-xs font-semibold text-slate-600">
               {currentPage} / {totalPages}
             </span>
-
             <button
               type="button"
               disabled={currentPage === totalPages}
@@ -602,12 +471,10 @@ export default function AdminTransactionsPage() {
         </div>
       </section>
 
-      {/* Modal */}
       {selectedTransaction && (
         <TransactionModal
           transaction={selectedTransaction}
           onClose={() => setSelectedTransaction(null)}
-          onUpdateStatus={updateStatus}
         />
       )}
     </div>

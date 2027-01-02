@@ -59,6 +59,22 @@ const AdminSettingsPage = lazy(() =>
   import('../features/admin/pages/AdminSettingsPage')
 );
 
+const AdminPayoutsPage = lazy(() =>
+  import('../features/admin/pages/AdminPayoutsPage')
+);
+
+const AdminTicketsPage = lazy(() =>
+  import('../features/admin/pages/AdminTicketsPage')
+);
+
+const AdminCatalogPage = lazy(() =>
+  import('../features/admin/pages/AdminCatalogPage')
+);
+
+const AdminAuditLogsPage = lazy(() =>
+  import('../features/admin/pages/AdminAuditLogsPage')
+);
+
 // Psychologist Portal (Role: 'psychologist')
 const PsychologistPortalContextWrapper = lazy(async () => {
   const [{ Outlet }, { PsychologistPortalProvider }] = await Promise.all([
@@ -225,6 +241,14 @@ export default function AppRoutes() {
 />
 
 <Route path="reports" element={<AdminReportsPage />} />
+
+<Route path="payouts" element={<AdminPayoutsPage />} />
+
+<Route path="tickets" element={<AdminTicketsPage />} />
+
+<Route path="catalog" element={<AdminCatalogPage />} />
+
+<Route path="audit-logs" element={<AdminAuditLogsPage />} />
 
 <Route path="settings" element={<AdminSettingsPage />} />
 

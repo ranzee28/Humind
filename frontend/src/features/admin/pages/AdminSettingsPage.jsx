@@ -1,17 +1,34 @@
-
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   User,
   LockKey,
-  Bell,
   Monitor,
   ShieldCheck,
   FloppyDisk,
   Eye,
   EyeSlash,
   Info,
+  CheckCircle,
+  XCircle,
 } from '@phosphor-icons/react';
 import { useAuth } from '../../../context/AuthContext';
+import { authApi } from '../../../lib/humindApi';
+
+const PREFS_STORAGE_KEY = 'humind_admin_ui_preferences_v1';
+
+const DEFAULT_PREFS = {
+  compactTable: false,
+};
+
+function loadPreferences() {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    return { ...DEFAULT_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
 
 function SettingsSection({ icon: Icon, title, description, children }) {
   return (
@@ -22,9 +39,7 @@ function SettingsSection({ icon: Icon, title, description, children }) {
         </div>
         <div>
           <h2 className="font-bold text-humind-ink">{title}</h2>
-          <p className="mt-1 text-sm text-humind-neutral-500">
-            {description}
-          </p>
+          <p className="mt-1 text-sm text-humind-neutral-500">{description}</p>
         </div>
       </div>
       <div className="space-y-5 p-5">{children}</div>
@@ -32,19 +47,31 @@ function SettingsSection({ icon: Icon, title, description, children }) {
   );
 }
 
-function Field({ label, value, onChange, type = 'text', placeholder }) {
+function Field({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  placeholder,
+  readOnly = false,
+  helperText,
+}) {
   return (
     <label className="block">
-      <span className="mb-2 block text-sm font-semibold text-slate-700">
-        {label}
-      </span>
+      <span className="mb-2 block text-sm font-semibold text-slate-700">{label}</span>
       <input
         type={type}
         value={value}
+        readOnly={readOnly}
         onChange={onChange}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-humind-cobalt focus:ring-2 focus:ring-blue-100"
+        className={`w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition ${
+          readOnly
+            ? 'cursor-not-allowed bg-slate-50 text-slate-500'
+            : 'focus:border-humind-cobalt focus:ring-2 focus:ring-blue-100'
+        }`}
       />
+      {helperText && <p className="mt-1 text-xs text-slate-400">{helperText}</p>}
     </label>
   );
 }
@@ -76,107 +103,142 @@ function Toggle({ label, description, checked, onChange }) {
 }
 
 export default function AdminSettingsPage() {
-  const { user, displayName } = useAuth();
+  const { user, refreshUser } = useAuth();
 
   const [profile, setProfile] = useState({
-    name: displayName || user?.fullName || 'Administrator Humind',
-    email: user?.email || 'admin@humind.id',
+    legal_full_name: user?.legalFullName || user?.fullName || '',
+    phone_number: user?.phoneNumber || '',
+    email: user?.email || '',
   });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const [password, setPassword] = useState({
-    current: '',
-    next: '',
+    current_password: '',
+    new_password: '',
     confirmation: '',
   });
-
   const [showPassword, setShowPassword] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
-  const [preferences, setPreferences] = useState({
-    emailNotifications: true,
-    activityNotifications: true,
-    compactTable: false,
-  });
+  const [preferences, setPreferences] = useState(() => loadPreferences());
+  const [feedback, setFeedback] = useState(null);
 
-  const [message, setMessage] = useState('');
+  useEffect(() => {
+    if (!user) return;
+    setProfile({
+      legal_full_name: user.legalFullName || user.fullName || '',
+      phone_number: user.phoneNumber || '',
+      email: user.email || '',
+    });
+  }, [user]);
 
-  const updateProfile = (field, value) => {
-    setProfile((previous) => ({ ...previous, [field]: value }));
-    setMessage('');
+  const showToast = (type, message) => {
+    setFeedback({ type, message });
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const cleanName = profile.legal_full_name.trim();
+    if (cleanName.length < 2) {
+      showToast('error', 'Nama lengkap minimal 2 karakter.');
+      return;
+    }
+
+    setSavingProfile(true);
+    setFeedback(null);
+    try {
+      await authApi.updateMe({
+        legal_full_name: cleanName,
+        phone_number: profile.phone_number.trim(),
+      });
+      if (typeof refreshUser === 'function') {
+        await refreshUser();
+      }
+      showToast('success', 'Profil administrator berhasil diperbarui.');
+    } catch (err) {
+      showToast('error', err?.message || 'Gagal memperbarui profil administrator.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (!password.current_password || !password.new_password || !password.confirmation) {
+      showToast('error', 'Lengkapi seluruh kolom kata sandi.');
+      return;
+    }
+    if (password.new_password.length < 6) {
+      showToast('error', 'Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+    if (password.new_password !== password.confirmation) {
+      showToast('error', 'Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+
+    setSavingPassword(true);
+    setFeedback(null);
+    try {
+      await authApi.changePassword({
+        current_password: password.current_password,
+        new_password: password.new_password,
+      });
+      setPassword({ current_password: '', new_password: '', confirmation: '' });
+      showToast('success', 'Kata sandi berhasil diperbarui.');
+    } catch (err) {
+      showToast('error', err?.message || 'Gagal memperbarui kata sandi.');
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   const updatePreference = (field, value) => {
-    setPreferences((previous) => ({ ...previous, [field]: value }));
-  };
-
-  const saveProfile = (event) => {
-    event.preventDefault();
-
-    if (!profile.name.trim() || !profile.email.trim()) {
-      setMessage('Nama dan email wajib diisi.');
-      return;
+    const next = { ...preferences, [field]: value };
+    setPreferences(next);
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+      showToast('success', 'Preferensi tampilan disimpan di perangkat ini.');
+    } catch {
+      showToast('error', 'Gagal menyimpan preferensi tampilan.');
     }
-
-    setMessage(
-      'Profil berhasil disimpan pada tampilan sementara. Data belum dikirim ke backend.'
-    );
-  };
-
-  const changePassword = (event) => {
-    event.preventDefault();
-
-    if (!password.current || !password.next || !password.confirmation) {
-      setMessage('Lengkapi seluruh kolom kata sandi.');
-      return;
-    }
-
-    if (password.next.length < 8) {
-      setMessage('Kata sandi baru minimal 8 karakter.');
-      return;
-    }
-
-    if (password.next !== password.confirmation) {
-      setMessage('Konfirmasi kata sandi tidak cocok.');
-      return;
-    }
-
-    setMessage(
-      'Simulasi perubahan kata sandi berhasil. Kata sandi asli belum diubah.'
-    );
-
-    setPassword({ current: '', next: '', confirmation: '' });
   };
 
   const resetPreferences = () => {
-    setPreferences({
-      emailNotifications: true,
-      activityNotifications: true,
-      compactTable: false,
-    });
-    setMessage('Preferensi berhasil dikembalikan ke pengaturan awal.');
+    setPreferences(DEFAULT_PREFS);
+    try {
+      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(DEFAULT_PREFS));
+    } catch {
+      // ignore storage quota errors
+    }
+    showToast('success', 'Preferensi tampilan dikembalikan ke pengaturan awal.');
   };
 
   return (
     <div className="space-y-7">
       {/* Heading */}
       <section>
-        <p className="text-sm text-humind-neutral-500">
-          Administration / Pengaturan
-        </p>
+        <p className="text-sm text-humind-neutral-500">Administration / Pengaturan</p>
         <h1 className="mt-1 text-2xl font-bold text-humind-ink sm:text-3xl">
           Pengaturan Admin
         </h1>
-        <p className="mt-2 text-sm text-humind-neutral-500">
-          Kelola profil, keamanan akun, dan preferensi Admin Panel Humind.
+        <p className="mt-1 text-sm text-humind-neutral-500">
+          Kelola profil asli akun administrator, ubah kata sandi, dan atur preferensi tampilan panel.
         </p>
       </section>
 
       {/* Feedback */}
-      {message && (
+      {feedback && (
         <div
           role="status"
-          className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-700"
+          className={`flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
+            feedback.type === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          }`}
         >
-          {message}
+          {feedback.type === 'error' ? <XCircle size={18} /> : <CheckCircle size={18} />}
+          <span>{feedback.message}</span>
         </div>
       )}
 
@@ -184,31 +246,39 @@ export default function AdminSettingsPage() {
       <SettingsSection
         icon={User}
         title="Profil Administrator"
-        description="Informasi dasar akun administrator."
+        description="Perubahan tersimpan langsung ke profil akun Humind."
       >
-        <form onSubmit={saveProfile} className="space-y-4">
+        <form onSubmit={handleSaveProfile} className="space-y-4">
           <Field
             label="Nama Lengkap"
-            value={profile.name}
-            onChange={(event) => updateProfile('name', event.target.value)}
-            placeholder="Masukkan nama administrator"
+            value={profile.legal_full_name}
+            onChange={(e) => setProfile({ ...profile, legal_full_name: e.target.value })}
+            placeholder="Masukkan nama lengkap administrator"
           />
 
           <Field
-            label="Email"
+            label="Nomor Telepon"
+            value={profile.phone_number}
+            onChange={(e) => setProfile({ ...profile, phone_number: e.target.value })}
+            placeholder="08xxxxxxxxxx"
+          />
+
+          <Field
+            label="Email Akun"
             type="email"
             value={profile.email}
-            onChange={(event) => updateProfile('email', event.target.value)}
-            placeholder="admin@humind.id"
+            readOnly
+            helperText="Alamat email dikunci demi keamanan akun administrator."
           />
 
           <div className="flex justify-end">
             <button
               type="submit"
-              className="flex items-center gap-2 rounded-xl bg-humind-cobalt px-5 py-3 text-sm font-semibold text-white hover:opacity-90"
+              disabled={savingProfile}
+              className="flex items-center gap-2 rounded-xl bg-humind-cobalt px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               <FloppyDisk size={18} />
-              Simpan Profil
+              {savingProfile ? 'Menyimpan...' : 'Simpan Profil'}
             </button>
           </div>
         </form>
@@ -218,18 +288,15 @@ export default function AdminSettingsPage() {
       <SettingsSection
         icon={ShieldCheck}
         title="Keamanan Akun"
-        description="Pengaturan kata sandi administrator."
+        description="Perbarui kata sandi login akun administrator di Supabase Auth."
       >
-        <form onSubmit={changePassword} className="space-y-4">
+        <form onSubmit={handleChangePassword} className="space-y-4">
           <Field
             label="Kata Sandi Saat Ini"
             type={showPassword ? 'text' : 'password'}
-            value={password.current}
-            onChange={(event) =>
-              setPassword((previous) => ({
-                ...previous,
-                current: event.target.value,
-              }))
+            value={password.current_password}
+            onChange={(e) =>
+              setPassword((prev) => ({ ...prev, current_password: e.target.value }))
             }
             placeholder="Masukkan kata sandi saat ini"
           />
@@ -237,25 +304,19 @@ export default function AdminSettingsPage() {
           <Field
             label="Kata Sandi Baru"
             type={showPassword ? 'text' : 'password'}
-            value={password.next}
-            onChange={(event) =>
-              setPassword((previous) => ({
-                ...previous,
-                next: event.target.value,
-              }))
+            value={password.new_password}
+            onChange={(e) =>
+              setPassword((prev) => ({ ...prev, new_password: e.target.value }))
             }
-            placeholder="Minimal 8 karakter"
+            placeholder="Minimal 6 karakter"
           />
 
           <Field
             label="Konfirmasi Kata Sandi Baru"
             type={showPassword ? 'text' : 'password'}
             value={password.confirmation}
-            onChange={(event) =>
-              setPassword((previous) => ({
-                ...previous,
-                confirmation: event.target.value,
-              }))
+            onChange={(e) =>
+              setPassword((prev) => ({ ...prev, confirmation: e.target.value }))
             }
             placeholder="Ulangi kata sandi baru"
           />
@@ -272,51 +333,25 @@ export default function AdminSettingsPage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              className="flex items-center gap-2 rounded-xl bg-humind-cobalt px-5 py-3 text-sm font-semibold text-white hover:opacity-90"
+              disabled={savingPassword}
+              className="flex items-center gap-2 rounded-xl bg-humind-cobalt px-5 py-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               <LockKey size={18} />
-              Ubah Kata Sandi
+              {savingPassword ? 'Memproses...' : 'Ubah Kata Sandi'}
             </button>
           </div>
         </form>
-      </SettingsSection>
-
-      {/* Notifications */}
-      <SettingsSection
-        icon={Bell}
-        title="Preferensi Notifikasi"
-        description="Atur notifikasi yang ditampilkan pada panel."
-      >
-        <Toggle
-          label="Notifikasi Email"
-          description="Simulasi pemberitahuan melalui email."
-          checked={preferences.emailNotifications}
-          onChange={(value) =>
-            updatePreference('emailNotifications', value)
-          }
-        />
-
-        <div className="border-t border-slate-100" />
-
-        <Toggle
-          label="Notifikasi Aktivitas"
-          description="Pemberitahuan aktivitas pengguna dan konseling."
-          checked={preferences.activityNotifications}
-          onChange={(value) =>
-            updatePreference('activityNotifications', value)
-          }
-        />
       </SettingsSection>
 
       {/* Appearance */}
       <SettingsSection
         icon={Monitor}
         title="Preferensi Tampilan"
-        description="Pengaturan tampilan tabel Admin Panel."
+        description="Disimpan secara lokal pada browser perangkat ini."
       >
         <Toggle
           label="Tampilan Tabel Ringkas"
-          description="Preferensi tampilan tabel yang lebih padat."
+          description="Simpan preferensi tampilan tabel yang lebih padat."
           checked={preferences.compactTable}
           onChange={(value) => updatePreference('compactTable', value)}
         />
@@ -335,41 +370,30 @@ export default function AdminSettingsPage() {
       {/* Application Information */}
       <SettingsSection
         icon={Info}
-        title="Informasi Aplikasi"
-        description="Informasi dasar platform Humind."
+        title="Informasi Panel"
+        description="Ringkasan konfigurasi Admin Panel Humind."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-slate-400">Nama Aplikasi</p>
-            <p className="mt-1 text-sm font-semibold text-slate-800">
-              Humind
-            </p>
+            <p className="text-xs text-slate-400">Platform</p>
+            <p className="mt-1 text-sm font-semibold text-slate-800">Humind</p>
           </div>
           <div>
             <p className="text-xs text-slate-400">Panel</p>
-            <p className="mt-1 text-sm font-semibold text-slate-800">
-              Administration Panel
-            </p>
+            <p className="mt-1 text-sm font-semibold text-slate-800">Administration Panel</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">Versi</p>
-            <p className="mt-1 text-sm font-semibold text-slate-800">
-              1.0.0
-            </p>
+            <p className="text-xs text-slate-400">Skema Referensi</p>
+            <p className="mt-1 text-sm font-semibold text-slate-800">v2.0.0</p>
           </div>
           <div>
-            <p className="text-xs text-slate-400">Status</p>
+            <p className="text-xs text-slate-400">Status API</p>
             <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              Development
+              Terhubung
             </span>
           </div>
         </div>
       </SettingsSection>
-
-      <p className="text-xs text-slate-400">
-        Catatan: Pengaturan ini masih berupa simulasi frontend. Perubahan profil,
-        kata sandi, dan preferensi belum disimpan secara permanen.
-      </p>
     </div>
   );
 }

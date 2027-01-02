@@ -12,19 +12,42 @@ import {
   SignOut,
   List,
   X,
+  Bank,
+  Headset,
+  Tag,
+  ShieldCheck,
 } from '@phosphor-icons/react';
 
 import HumindLogo from '../../../components/common/HumindLogo';
 import { useAuth } from '../../../context/AuthContext';
 
-const adminMenus = [
-  { label: 'Dashboard', path: '/admin', icon: SquaresFour, end: true },
-  { label: 'Pengguna', path: '/admin/users', icon: Users },
-  { label: 'Psikolog', path: '/admin/psychologists', icon: Stethoscope },
-  { label: 'Jadwal Konseling', path: '/admin/schedules', icon: CalendarCheck },
-  { label: 'Transaksi', path: '/admin/transactions', icon: CreditCard },
-  { label: 'Laporan', path: '/admin/reports', icon: ChartBar },
-  { label: 'Pengaturan', path: '/admin/settings', icon: Gear },
+const adminMenuGroups = [
+  {
+    title: 'Menu Utama',
+    items: [
+      { label: 'Dashboard', path: '/admin', icon: SquaresFour, end: true },
+      { label: 'Pengguna', path: '/admin/users', icon: Users },
+      { label: 'Praktisi', path: '/admin/psychologists', icon: Stethoscope },
+      { label: 'Jadwal Konseling', path: '/admin/schedules', icon: CalendarCheck },
+      { label: 'Transaksi', path: '/admin/transactions', icon: CreditCard },
+    ],
+  },
+  {
+    title: 'Operasional & Master',
+    items: [
+      { label: 'Pencairan Dana', path: '/admin/payouts', icon: Bank },
+      { label: 'Tiket Bantuan', path: '/admin/tickets', icon: Headset },
+      { label: 'Katalog & Tarif', path: '/admin/catalog', icon: Tag },
+      { label: 'Laporan', path: '/admin/reports', icon: ChartBar },
+    ],
+  },
+  {
+    title: 'Sistem',
+    items: [
+      { label: 'Audit Log', path: '/admin/audit-logs', icon: ShieldCheck },
+      { label: 'Pengaturan', path: '/admin/settings', icon: Gear },
+    ],
+  },
 ];
 
 export default function AdminLayout() {
@@ -70,35 +93,39 @@ export default function AdminLayout() {
           </p>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          <p className="px-3 mb-3 text-[10px] font-bold uppercase tracking-widest text-humind-neutral-400">
-            Menu Utama
-          </p>
+        <nav className="flex-1 p-4 space-y-5 overflow-y-auto">
+          {adminMenuGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-humind-neutral-400">
+                {group.title}
+              </p>
 
-          {adminMenus.map((menu) => {
-            const Icon = menu.icon;
+              {group.items.map((menu) => {
+                const Icon = menu.icon;
 
-            return (
-              <NavLink
-                key={menu.path}
-                to={menu.path}
-                end={menu.end}
-                onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) => `
-                  flex items-center gap-3 px-3 py-3 rounded-xl
-                  text-sm font-semibold transition-colors
-                  ${
-                    isActive
-                      ? 'bg-humind-cobalt text-white'
-                      : 'text-humind-neutral-600 hover:bg-humind-surface hover:text-humind-ink'
-                  }
-                `}
-              >
-                <Icon size={19} weight="duotone" />
-                {menu.label}
-              </NavLink>
-            );
-          })}
+                return (
+                  <NavLink
+                    key={menu.path}
+                    to={menu.path}
+                    end={menu.end}
+                    onClick={() => setSidebarOpen(false)}
+                    className={({ isActive }) => `
+                      flex items-center gap-3 px-3 py-2.5 rounded-xl
+                      text-sm font-semibold transition-colors
+                      ${
+                        isActive
+                          ? 'bg-humind-cobalt text-white'
+                          : 'text-humind-neutral-600 hover:bg-humind-surface hover:text-humind-ink'
+                      }
+                    `}
+                  >
+                    <Icon size={19} weight="duotone" />
+                    {menu.label}
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className="p-4 border-t border-humind-neutral-100">
