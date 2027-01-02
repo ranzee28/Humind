@@ -9,6 +9,8 @@ import {
   CheckCircle,
   ClipboardText,
   Clock,
+  Copy,
+  DownloadSimple,
   EyeSlash,
   Lightbulb,
   ListChecks,
@@ -16,6 +18,7 @@ import {
   NotePencil,
   PencilSimple,
   PhoneCall,
+  Printer,
   ShieldCheck,
   Star,
   VideoCamera,
@@ -41,6 +44,11 @@ import {
   engagementApi,
   mapBackendClientSession,
 } from '../../lib/humindApi';
+import {
+  copySummaryToClipboard,
+  downloadSummaryTxt,
+  printSummaryPdf,
+} from '../../utils/exportSummary';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 
@@ -280,6 +288,15 @@ function SessionSummaryModal({ session, review, onOpenReview, onClose }) {
   const methodMeta = METHOD_META[session?.counseling_method] || METHOD_META.chat;
   const MethodIcon = methodMeta.icon;
   const profilePath = getPractitionerProfilePath(session?.practitioner);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+
+  const handleCopySummary = async () => {
+    const ok = await copySummaryToClipboard({ session, summary });
+    if (ok) {
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 2200);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -447,15 +464,44 @@ function SessionSummaryModal({ session, review, onOpenReview, onClose }) {
             </div>
 
             {/* Footer Actions */}
-            <div className="pt-3 border-t border-humind-neutral-100 flex flex-wrap items-center justify-between gap-2.5">
-              <Button variant="outline" size="sm" onClick={onClose}>
-                Tutup
-              </Button>
-              <Link to={profilePath} onClick={onClose}>
-                <ActionPill tone="ink" size="sm">
-                  {summary.recommended_follow_up ? 'Jadwalkan Sesi Lanjutan' : 'Lihat Profil Praktisi'}
-                </ActionPill>
-              </Link>
+            <div className="pt-3 border-t border-humind-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleCopySummary}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-humind-surface hover:bg-humind-primary-50 text-humind-ink hover:text-humind-cobalt border border-humind-neutral-200/80 text-xs font-semibold transition-colors"
+                >
+                  <Copy weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{copiedSummary ? 'Tersalin!' : 'Salin'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadSummaryTxt({ session, summary })}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-humind-surface hover:bg-humind-primary-50 text-humind-ink hover:text-humind-cobalt border border-humind-neutral-200/80 text-xs font-semibold transition-colors"
+                >
+                  <DownloadSimple weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Unduh .txt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => printSummaryPdf({ session, summary })}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-humind-primary-50 hover:bg-humind-cobalt text-humind-cobalt hover:text-white text-xs font-semibold transition-colors"
+                >
+                  <Printer weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Cetak / PDF</span>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={onClose}>
+                  Tutup
+                </Button>
+                <Link to={profilePath} onClick={onClose}>
+                  <ActionPill tone="ink" size="sm">
+                    {summary.recommended_follow_up ? 'Jadwalkan Sesi Lanjutan' : 'Lihat Profil Praktisi'}
+                  </ActionPill>
+                </Link>
+              </div>
             </div>
           </motion.div>
         </motion.div>

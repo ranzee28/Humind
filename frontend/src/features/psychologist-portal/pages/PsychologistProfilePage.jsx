@@ -29,8 +29,9 @@ import {
   getTierPricing,
   formatRupiah,
 } from '../../../data/specialties';
+import { useAuth } from '../../../context/AuthContext';
 import { usePsychologistPortal } from '../context/PsychologistPortalContext';
-import { compressAvatarImage } from '../../../utils/practitionerAvatars';
+import { uploadPractitionerAvatarToSupabase } from '../../../utils/practitionerAvatars';
 
 const METHOD_OPTIONS = [
   { id: 'chat', label: 'Chat Teks', icon: ChatCircleText },
@@ -65,6 +66,7 @@ function deriveInitialApproaches(profile) {
 }
 
 export default function PsychologistProfilePage() {
+  const { user } = useAuth();
   const { profile, isCounselor, sippExpiryInfo, updateProfile } = usePsychologistPortal();
   const fileInputRef = useRef(null);
 
@@ -105,7 +107,11 @@ export default function PsychologistProfilePage() {
     setSpecialtySlugs(profile.specialty_slugs || []);
   }, [profile, defaultAvatarUrl]);
 
-  const isCustomAvatar = Boolean(avatarUrl && avatarUrl.startsWith('data:image/'));
+  const isCustomAvatar = Boolean(
+    avatarUrl &&
+      (avatarUrl.startsWith('data:image/') ||
+        avatarUrl.includes('/storage/v1/object/public/practitioner-avatars/'))
+  );
 
   const handleAvatarFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -115,10 +121,17 @@ export default function PsychologistProfilePage() {
     setIsUploadingAvatar(true);
 
     try {
-      const compressedDataUrl = await compressAvatarImage(file, 400);
-      setAvatarUrl(compressedDataUrl);
-      updateProfile({ avatar_url: compressedDataUrl });
-      setSavedNotice('Foto profil berhasil diperbarui dan tersimpan pada akun Anda.');
+      const result = await uploadPractitionerAvatarToSupabase({
+        file,
+        userId: user?.id,
+      });
+      setAvatarUrl(result.url);
+      const saveRes = await updateProfile({ avatar_url: result.url });
+      if (!saveRes?.ok) {
+        setErrorNotice(saveRes?.error || 'Foto diunggah, namun gagal menyimpan URL ke profil.');
+      } else {
+        setSavedNotice(result.notice);
+      }
     } catch (err) {
       setErrorNotice(err?.message || 'Gagal mengganti foto profil.');
     } finally {

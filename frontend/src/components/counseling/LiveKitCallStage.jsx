@@ -1287,7 +1287,7 @@ export default function LiveKitCallStage({
         ) : viewMode === 'split' && !activeScreenShare ? (
           /* Mode Split: 2 Layar Kanan–Kiri (50 / 50) */
           <div
-            className={`flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 px-3.5 sm:px-4 py-1 relative z-10 ${
+            className={`flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 px-3 sm:px-4 py-1 relative z-10 ${
               isFullscreen ? 'min-h-0' : 'min-h-[220px] sm:min-h-[260px]'
             }`}
           >
@@ -1301,7 +1301,7 @@ export default function LiveKitCallStage({
               isSpeaking={isRemoteSpeaking}
               isMicMuted={hasRemoteParticipant ? remoteMicMuted : false}
               showMicStatus={hasRemoteParticipant}
-              className="rounded-2xl border border-white/15 min-h-[180px] h-full w-full"
+              className="rounded-2xl border border-white/15 min-h-[155px] sm:min-h-[200px] h-full w-full"
             />
             <ParticipantTile
               name={localLabel}
@@ -1314,7 +1314,7 @@ export default function LiveKitCallStage({
               isSpeaking={isLocalSpeaking}
               isMicMuted={!micEnabled}
               showMicStatus
-              className="rounded-2xl border border-white/15 min-h-[180px] h-full w-full"
+              className="rounded-2xl border border-white/15 min-h-[155px] sm:min-h-[200px] h-full w-full"
             />
           </div>
         ) : (
@@ -1354,9 +1354,9 @@ export default function LiveKitCallStage({
                   ? undefined
                   : 'Klik untuk tukar tampilan layar utama dan kotak kecil'
               }
-              className={`absolute bottom-3 right-3 z-20 rounded-2xl border-2 border-white/30 shadow-2xl transition-transform ${
+              className={`absolute bottom-2.5 right-2.5 sm:bottom-3 sm:right-3 z-20 rounded-2xl border-2 border-white/30 shadow-2xl transition-transform ${
                 activeScreenShare ? '' : 'hover:scale-[1.03]'
-              } ${isFullscreen ? 'w-44 sm:w-56 aspect-video' : 'w-32 sm:w-40 aspect-video'}`}
+              } ${isFullscreen ? 'w-28 sm:w-52 aspect-video' : 'w-24 sm:w-40 aspect-video'}`}
             />
           </div>
         )}
@@ -1524,7 +1524,7 @@ export default function LiveKitCallStage({
                 </button>
 
                 {showDeviceMenu && (
-                  <div className="absolute bottom-12 left-0 w-72 sm:w-80 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/15 p-4 shadow-2xl space-y-3 z-40 text-left">
+                  <div className="fixed inset-x-3 bottom-20 sm:absolute sm:inset-x-auto sm:bottom-12 sm:left-0 sm:w-80 rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/15 p-4 shadow-2xl space-y-3 z-50 text-left">
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold text-white">Pengaturan Perangkat</p>
                       <button
@@ -1656,9 +1656,9 @@ export default function LiveKitCallStage({
         )}
       </div>
 
-      {/* Fullscreen Quick Chat Side Drawer */}
+      {/* Fullscreen Quick Chat Side Drawer (Full overlay on mobile, side panel on tablet/desktop) */}
       {isFullscreen && showFullscreenChat && onSendChat && (
-        <aside className="w-80 sm:w-96 max-w-[85vw] h-full bg-white text-humind-ink border-l border-humind-neutral-200 flex flex-col shrink-0 z-40">
+        <aside className="fixed inset-0 sm:static sm:w-96 sm:max-w-[85vw] h-full bg-white text-humind-ink sm:border-l border-humind-neutral-200 flex flex-col shrink-0 z-50">
           <div className="px-4 py-3.5 border-b border-humind-neutral-100 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <ChatCircleText weight="duotone" className="w-4 h-4 text-humind-cobalt shrink-0" />
@@ -1753,7 +1753,7 @@ export default function LiveKitCallStage({
               }}
               disabled={isClosed || isFsSending}
               placeholder={isClosed ? 'Sesi ditutup.' : 'Tulis pesan...'}
-              className="flex-1 min-w-0 px-3.5 py-2 rounded-full border border-humind-neutral-200 text-xs sm:text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt disabled:bg-humind-surface"
+              className="flex-1 min-w-0 px-3.5 py-2 rounded-full border border-humind-neutral-200 text-base sm:text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt disabled:bg-humind-surface"
             />
             <button
               type="submit"

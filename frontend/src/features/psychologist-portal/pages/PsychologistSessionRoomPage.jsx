@@ -24,6 +24,8 @@ import {
   DotsSixVertical,
   CaretDown,
   CaretUp,
+  SpeakerHigh,
+  SpeakerSlash,
 } from '@phosphor-icons/react';
 import Button from '../../../components/common/Button';
 import Badge from '../../../components/common/Badge';
@@ -43,6 +45,12 @@ import {
 import { COUNSELING_DURATION_MINUTES } from '../../../data/specialties';
 import { EMERGENCY_HOTLINES } from '../../../components/layout/EmergencyBanner';
 import { subscribeToSessionRoom } from '../../../lib/socketClient';
+import {
+  isRoomSoundMuted,
+  setRoomSoundMuted,
+  playMessageChime,
+  playParticipantJoinChime,
+} from '../../../utils/calmAudio';
 
 const EASE_HUMIND = [0.22, 1, 0.36, 1];
 const TOTAL_SESSION_SECONDS = COUNSELING_DURATION_MINUTES * 60; // 3000s (50m)
@@ -154,6 +162,7 @@ export default function PsychologistSessionRoomPage() {
   const [incomingPreviewToast, setIncomingPreviewToast] = useState(null);
   const [peerTypingName, setPeerTypingName] = useState('');
   const [clientReadUpToIso, setClientReadUpToIso] = useState(null);
+  const [soundMuted, setSoundMuted] = useState(() => isRoomSoundMuted());
   const prevMsgCountRef = useRef((session?.messages || []).length);
   const chatEndRef = useRef(null);
   const publishDataRef = useRef(null);
@@ -420,12 +429,21 @@ export default function PsychologistSessionRoomPage() {
   }, [isChatMinimized, latestClientMsgIso, sendReadReceipt]);
 
   const handleRemoteJoined = useCallback(() => {
+    playParticipantJoinChime();
     const { remainingSeconds: secs, isTimerRunning: running } = timerStateRef.current;
     broadcastTimerSync(secs, running);
     if (!isChatMinimized) {
       sendReadReceipt(true);
     }
   }, [broadcastTimerSync, isChatMinimized, sendReadReceipt]);
+
+  const handleToggleSoundMute = () => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      setRoomSoundMuted(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     return () => {
@@ -442,6 +460,10 @@ export default function PsychologistSessionRoomPage() {
     if (msgs.length > prevCount) {
       const added = msgs.slice(prevCount);
       const newClientMessages = added.filter((m) => m.sender_role === 'client');
+
+      if (newClientMessages.length > 0 && prevCount > 0) {
+        playMessageChime();
+      }
 
       if (isChatMinimized && newClientMessages.length > 0) {
         const latest = newClientMessages[newClientMessages.length - 1];
@@ -610,6 +632,20 @@ export default function PsychologistSessionRoomPage() {
                 <Badge variant="primary" size="sm" icon={MethodIcon}>
                   {method.label}
                 </Badge>
+                <button
+                  type="button"
+                  onClick={handleToggleSoundMute}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-humind-surface hover:bg-humind-primary-50 text-humind-neutral-600 hover:text-humind-cobalt border border-humind-neutral-200/80 text-[11px] font-semibold transition-colors"
+                  title={soundMuted ? 'Aktifkan suara notifikasi lembut' : 'Bisukan suara notifikasi'}
+                  aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+                >
+                  {soundMuted ? (
+                    <SpeakerSlash weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <SpeakerHigh weight="bold" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
+                  )}
+                  <span className="hidden lg:inline">{soundMuted ? 'Senyap' : 'Suara'}</span>
+                </button>
                 <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium text-humind-neutral-500">
                   <LockSimple weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
                   <span>Terenkripsi</span>
@@ -994,7 +1030,7 @@ export default function PsychologistSessionRoomPage() {
                       ? 'Sesi telah ditutup.'
                       : `Tulis pesan untuk ${session.client_display_name}...`
                   }
-                  className="flex-1 min-w-0 px-4 py-2.5 rounded-full border border-humind-neutral-200 text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt disabled:bg-humind-surface"
+                  className="flex-1 min-w-0 px-4 py-2.5 rounded-full border border-humind-neutral-200 text-base sm:text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt disabled:bg-humind-surface"
                 />
                 <Button
                   type="submit"

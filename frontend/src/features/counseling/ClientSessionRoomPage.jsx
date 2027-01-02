@@ -8,14 +8,19 @@ import {
   CheckCircle,
   ClipboardText,
   Clock,
+  Copy,
+  DownloadSimple,
   EyeSlash,
   LockSimple,
   NotePencil,
   PaperPlaneTilt,
   Phone,
   PhoneCall,
+  Printer,
   ShieldCheck,
   ShieldWarning,
+  SpeakerHigh,
+  SpeakerSlash,
   User,
   VideoCamera,
   WarningCircle,
@@ -38,6 +43,17 @@ import {
   mapBackendClientSession,
 } from '../../lib/humindApi';
 import { subscribeToSessionRoom } from '../../lib/socketClient';
+import {
+  isRoomSoundMuted,
+  setRoomSoundMuted,
+  playMessageChime,
+  playParticipantJoinChime,
+} from '../../utils/calmAudio';
+import {
+  copySummaryToClipboard,
+  downloadSummaryTxt,
+  printSummaryPdf,
+} from '../../utils/exportSummary';
 
 const METHOD_META = {
   chat: { icon: ChatCircleText, label: 'Chat', fullLabel: 'Chat Teks Terenkripsi' },
@@ -119,12 +135,15 @@ export default function ClientSessionRoomPage() {
   const [isSyncedTimerRunning, setIsSyncedTimerRunning] = useState(false);
   const [hasTimerSynced, setHasTimerSynced] = useState(false);
 
-  // Typing indicator & Read receipts (Centang 2 abu -> hijau)
+  // Typing indicator, Read receipts & Sound Mute state
   const [peerTypingName, setPeerTypingName] = useState('');
   const [psyReadUpToIso, setPsyReadUpToIso] = useState(null);
   const [fsUnreadCount, setFsUnreadCount] = useState(0);
+  const [soundMuted, setSoundMuted] = useState(() => isRoomSoundMuted());
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   const chatEndRef = useRef(null);
+  const hasHydratedMessagesRef = useRef(false);
   const publishDataRef = useRef(null);
   const typingTimerRef = useRef(null);
   const lastTypingSentRef = useRef(0);
@@ -189,7 +208,9 @@ export default function ClientSessionRoomPage() {
 
         if (Array.isArray(msgRes?.data)) {
           setMessages(msgRes.data);
+          prevMsgCountRef.current = msgRes.data.length;
         }
+        hasHydratedMessagesRef.current = true;
 
         // Cek status DASS-21 (boolean saja) untuk sesi Psikolog yang belum selesai
         if (
@@ -397,18 +418,39 @@ export default function ClientSessionRoomPage() {
     };
   }, []);
 
-  // Auto-scroll ke pesan terbaru & hitung unread untuk badge chat Fullscreen
+  // Auto-scroll ke pesan terbaru, mainkan chime lembut, & hitung unread Fullscreen
   useEffect(() => {
     if (messages.length > prevMsgCountRef.current) {
       const added = messages.slice(prevMsgCountRef.current);
       const psyAdded = added.filter((m) => m.sender_role === 'psychologist').length;
-      if (psyAdded > 0 && document.fullscreenElement) {
-        setFsUnreadCount((c) => c + psyAdded);
+      if (psyAdded > 0) {
+        if (hasHydratedMessagesRef.current) {
+          playMessageChime();
+        }
+        if (document.fullscreenElement) {
+          setFsUnreadCount((c) => c + psyAdded);
+        }
       }
     }
     prevMsgCountRef.current = messages.length;
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length]);
+
+  const handleToggleSoundMute = () => {
+    setSoundMuted((prev) => {
+      const next = !prev;
+      setRoomSoundMuted(next);
+      return next;
+    });
+  };
+
+  const handleCopySummary = async () => {
+    const ok = await copySummaryToClipboard({ session, summary });
+    if (ok) {
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 2200);
+    }
+  };
 
   const sendTextMessage = async (text) => {
     const cleanBody = String(text || '').trim();
@@ -490,7 +532,7 @@ export default function ClientSessionRoomPage() {
     <div className="min-h-[100dvh] bg-humind-surface/50 text-humind-ink flex flex-col">
       {/* Focused Calm Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-humind-neutral-200/80">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1360px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           {/* Left: Back + Practitioner Info */}
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -554,6 +596,20 @@ export default function ClientSessionRoomPage() {
             <Badge variant="primary" size="sm" icon={MethodIcon}>
               {methodMeta.label}
             </Badge>
+            <button
+              type="button"
+              onClick={handleToggleSoundMute}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-humind-surface hover:bg-humind-primary-50 text-humind-neutral-600 hover:text-humind-cobalt border border-humind-neutral-200/80 text-[11px] font-semibold transition-colors"
+              title={soundMuted ? 'Aktifkan suara notifikasi lembut' : 'Bisukan suara notifikasi'}
+              aria-label={soundMuted ? 'Aktifkan suara notifikasi' : 'Bisukan suara notifikasi'}
+            >
+              {soundMuted ? (
+                <SpeakerSlash weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <SpeakerHigh weight="bold" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
+              )}
+              <span className="hidden md:inline">{soundMuted ? 'Senyap' : 'Suara'}</span>
+            </button>
             <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-humind-neutral-500">
               <LockSimple weight="duotone" className="w-3.5 h-3.5 text-humind-cobalt" aria-hidden="true" />
               <span>Terenkripsi</span>
@@ -619,7 +675,7 @@ export default function ClientSessionRoomPage() {
       </header>
 
       {/* Main Content Grid */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto p-3 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom))] grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Left/Primary Column: Crisis Card (if active) + Call Panel (if call/video) + Chat */}
         <section className="lg:col-span-8 flex flex-col gap-4 min-w-0">
           {/* Pinned Crisis Referral Card (stays visible without ending session) */}
@@ -673,7 +729,10 @@ export default function ClientSessionRoomPage() {
                 if (fn) sendReadReceipt(true);
               }}
               onRemoteDataEvent={handleRemoteDataEvent}
-              onRemoteParticipantJoined={() => sendReadReceipt(true)}
+              onRemoteParticipantJoined={() => {
+                playParticipantJoinChime();
+                sendReadReceipt(true);
+              }}
               messages={messages}
               onSendChat={sendTextMessage}
               onTypingInput={emitTypingStatus}
@@ -690,10 +749,10 @@ export default function ClientSessionRoomPage() {
 
           {/* Encrypted Real-time Chat Container */}
           <div
-            className={`bg-white rounded-[26px] border border-humind-neutral-200/80 shadow-soft flex flex-col overflow-hidden ${
+            className={`bg-white rounded-[24px] sm:rounded-[26px] border border-humind-neutral-200/80 shadow-soft flex flex-col overflow-hidden ${
               hasCallMethod && !isClosed
-                ? 'min-h-[320px] max-h-[460px]'
-                : 'h-[calc(100dvh-210px)] min-h-[440px] max-h-[680px]'
+                ? 'min-h-[300px] max-h-[420px] sm:max-h-[460px]'
+                : 'h-[64dvh] sm:h-[calc(100dvh-210px)] min-h-[380px] max-h-[680px]'
             }`}
           >
             <div className="px-5 py-3.5 border-b border-humind-neutral-100 flex items-center justify-between gap-2">
@@ -816,7 +875,7 @@ export default function ClientSessionRoomPage() {
                     ? 'Sesi telah selesai.'
                     : `Tulis pesan untuk ${practitionerName}...`
                 }
-                className="flex-1 min-w-0 px-4 py-2.5 rounded-full border border-humind-neutral-200 text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt disabled:bg-humind-surface"
+                className="flex-1 min-w-0 px-4 py-2.5 rounded-full border border-humind-neutral-200 text-base sm:text-sm text-humind-ink placeholder:text-humind-neutral-400 focus:outline-none focus:ring-2 focus:ring-humind-cobalt disabled:bg-humind-surface"
               />
               <Button
                 type="submit"
@@ -965,8 +1024,35 @@ export default function ClientSessionRoomPage() {
                   </div>
                 )}
               </div>
-              <div className="pt-2 border-t border-humind-neutral-100">
-                <Link to="/my-schedules">
+              <div className="pt-2 border-t border-humind-neutral-100 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCopySummary}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-humind-surface hover:bg-humind-primary-50 text-humind-ink hover:text-humind-cobalt border border-humind-neutral-200/80 text-[11px] font-semibold transition-colors"
+                  >
+                    <Copy weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{copiedSummary ? 'Tersalin!' : 'Salin'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadSummaryTxt({ session, summary })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-humind-surface hover:bg-humind-primary-50 text-humind-ink hover:text-humind-cobalt border border-humind-neutral-200/80 text-[11px] font-semibold transition-colors"
+                  >
+                    <DownloadSimple weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>.txt</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => printSummaryPdf({ session, summary })}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-humind-primary-50 hover:bg-humind-cobalt text-humind-cobalt hover:text-white text-[11px] font-semibold transition-colors"
+                  >
+                    <Printer weight="bold" className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Cetak / PDF</span>
+                  </button>
+                </div>
+
+                <Link to="/my-schedules" className="inline-block">
                   <ActionPill tone="ink" size="sm">
                     Beri Ulasan di Jadwal Saya
                   </ActionPill>
